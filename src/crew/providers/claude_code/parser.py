@@ -127,7 +127,8 @@ def describe_event(event: Any, cwd: str = "") -> str | None:
         if not isinstance(block, dict) or block.get("type") != "tool_use":
             continue
         name = str(block.get("name", "tool"))
-        args = block.get("input") if isinstance(block.get("input"), dict) else {}
+        raw_args = block.get("input")
+        args = raw_args if isinstance(raw_args, dict) else {}
         if name in _PATH_TOOLS:
             detail = _short_path(str(args.get(_PATH_TOOLS[name], "")), cwd)
         elif name in _PATTERN_TOOLS:
