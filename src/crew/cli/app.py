@@ -185,16 +185,32 @@ def init(
     provider: Annotated[
         str, typer.Option(help="Provider backend: claude_code or fake (offline demo).")
     ] = "claude_code",
+    detect: Annotated[
+        bool,
+        typer.Option(
+            help="Detect the build system and set verification commands and agent shell rules."
+        ),
+    ] = True,
 ) -> None:
     """Initialise CREW in the current Git repository (never overwrites files)."""
     if provider not in ("claude_code", "fake"):
         raise CrewError("provider must be 'claude_code' or 'fake'")
-    result = init_project(Path.cwd(), name=name, provider=provider)
+    result = init_project(Path.cwd(), name=name, provider=provider, detect=detect)
     console.print(f"CREW project at [bold]{result.root}[/]")
     for item in result.created:
         console.print(f"  [green]created[/] {item}")
     for item in result.kept:
         console.print(f"  [dim]kept[/]    {item}")
+    if result.detected:
+        console.print(
+            f"Detected: [bold]{', '.join(result.detected)}[/]. Verification commands and "
+            "agent shell rules were set; review them with [bold]crew configure[/]."
+        )
+    elif detect and any(".crew/config.yaml" in c for c in result.created):
+        console.print(
+            "[yellow]No build system detected:[/] agents cannot run tests until you set "
+            "execution.verification_commands and provider.claude_code.implementer_bash_rules."
+        )
     console.print("Next: [bold]crew doctor[/]")
 
 

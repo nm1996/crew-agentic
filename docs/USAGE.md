@@ -80,7 +80,7 @@ specifications with `--doc` or `--file`.
 | Command | Purpose |
 |---|---|
 | `crew --version` | Print version. |
-| `crew init [--name N] [--provider claude_code\|fake]` | Create `.crew/` in the current repository. Idempotent, never overwrites. |
+| `crew init [--name N] [--provider claude_code\|fake] [--no-detect]` | Create `.crew/` in the current repository; detects the build system and sets test commands and agent shell rules. Idempotent, never overwrites. |
 | `crew doctor` | Diagnose Python, Git, repository, config, database and Claude CLI. Exit 1 on any FAIL. |
 | `crew configure [key=value ...]` | Show config, or set dotted keys (validated before writing). Values are YAML: `2`, `true`, `["a", "b"]`. |
 | `crew run ["<request>"] [--file F] [--issue KEY] [--doc REF]… [--pr-comments N]` | Create a run (from text, an issue or PR review comments, with linked docs), analyse, plan, stop at the plan gate. |
