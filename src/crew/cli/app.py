@@ -279,6 +279,14 @@ def run(
         int | None,
         typer.Option("--pr-comments", help="Address the review comments on this PR number."),
     ] = None,
+    interactive: Annotated[
+        bool,
+        typer.Option(
+            "--interactive",
+            "-i",
+            help="Show the plan and the result here and ask for each approval.",
+        ),
+    ] = False,
 ) -> None:
     """Start a run: analyse, plan, and stop at the plan-approval gate."""
     project = open_project()
@@ -294,10 +302,65 @@ def run(
         console.print(f"Request from {sources.issue_key}:", style="dim")
     for page in sources.docs:
         console.print(f"Context: {page.title} ({page.url or page.ref})", style="dim")
-    result = make_orchestrator(project, _notify, ask_permission=_ask_permission).start_run(
-        sources.request, issue_key=sources.issue_key, linked_docs=sources.docs
-    )
+    orch = make_orchestrator(project, _notify, ask_permission=_ask_permission)
+    result = orch.start_run(sources.request, issue_key=sources.issue_key, linked_docs=sources.docs)
+    if interactive:
+        result = _ask_at_gates(project, orch, result)
     _after_drive(result)
+
+
+def _gate_choice(question: str) -> str:
+    """a, r or l. Enter (or no terminal input) means later: nothing is approved by default."""
+    while True:
+        try:
+            answer = str(
+                typer.prompt(
+                    f"{question} [a]pprove, [r]eject, [l]ater", default="l", show_default=False
+                )
+            )
+        except typer.Abort:
+            return "l"
+        choice = answer.strip().lower()[:1]
+        if choice in ("a", "r", "l"):
+            return choice
+        console.print("Type a, r or l.")
+
+
+def _reason() -> str | None:
+    try:
+        text = str(typer.prompt("Reason (optional)", default="", show_default=False))
+    except typer.Abort:
+        return None
+    return text.strip() or None
+
+
+def _ask_at_gates(project: Any, orch: Any, run: Run) -> Run:
+    """Walk the approval gates in this command, asking the developer at each one.
+
+    Uses the same orchestrator calls as approve-plan / reject-plan / accept / reject,
+    so the gates and what they record are unchanged; only where you answer differs.
+    """
+    while True:
+        state = RunState(run.state)
+        if state is RunState.AWAITING_PLAN_APPROVAL:
+            console.print(Markdown((project.paths.run_dir(run.id) / "plan.md").read_text("utf-8")))
+            choice = _gate_choice("Plan:")
+            if choice == "a":
+                run = orch.approve_plan(run.id, None)
+            elif choice == "r":
+                return orch.reject_plan(run.id, _reason())
+            else:
+                return run
+        elif state is RunState.AWAITING_FINAL_APPROVAL:
+            console.print(Markdown(orch.write_report(run.id)))
+            choice = _gate_choice("Result:")
+            if choice == "a":
+                return orch.accept(run.id, None)
+            if choice == "r":
+                return orch.reject(run.id, _reason())
+            return run
+        else:
+            return run
 
 
 @app.command()
