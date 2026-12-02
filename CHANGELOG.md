@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
   Maven, Gradle, Go, Cargo) and sets `verification_commands` plus scoped Implementer and
   Reviewer shell rules, so agents can build and test what they write. `--no-detect`
   turns this off (D27).
+- Live agent activity: every tool call an agent makes is shown while the run works and
+  written to `.crew/runs/<id>/activity.log`; `crew logs <run-id> [-f]` shows or follows
+  it (D29).
 
 ### Changed
 - New projects start with `profile: balanced`, `review_context: summary` and

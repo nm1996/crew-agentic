@@ -59,7 +59,7 @@ Flags verified against `claude --help` (CLI 2.1.319):
 
 | Concern | Flags |
 |---|---|
-| Non-interactive structured output | `-p --output-format json --json-schema <schema>` (prompt on stdin) |
+| Non-interactive structured output | `-p --output-format stream-json --verbose --json-schema <schema>` (prompt on stdin; D29) |
 | No escalation mid-run | `--permission-prompts none` |
 | Read-only roles | `--tools Read,Glob,Grep --allowedTools Read,Glob,Grep --permission-mode dontAsk` |
 | Implementer | adds `Edit,Write` and `--permission-mode acceptEdits`; `Bash`/`PowerShell` only with configured scoped rules |
@@ -392,6 +392,25 @@ Three causes in the defaults, not in the workflow:
   is read from the cache by later executions within the cache lifetime.
 
 Gates, permissions and the workflow are unchanged.
+
+## D29. Live agent activity
+
+A run took 10–15 minutes with no sign of what the agents were doing (M10.2).
+
+- The adapter uses `--output-format stream-json --verbose` (verified against CLI 2.1.334:
+  one JSON event per line; the last is the same `result` object `--output-format json`
+  prints, so the parser is unchanged). Lines are split by hand; a single line longer
+  than the capture limit (a tool result with a whole file) is dropped instead of failing
+  the execution.
+- Each tool call becomes one line (`Edit src/app.py`, `Bash uv run pytest`) and API
+  retries are shown too; thinking, text and tool results are not. Lines are redacted in
+  the adapter before they leave it.
+- The orchestrator prints them as dim notifications and appends them to
+  `.crew/runs/<id>/activity.log`, which `crew logs <id> [-f]` reads. The log is best
+  effort: a write error never fails the agent. It is not in the database because it is
+  progress, not evidence; executions, costs and outputs are recorded as before.
+- The Agent SDK provider (M10.1) would make the same events available natively; this
+  needs no new dependency.
 
 ## Releases
 

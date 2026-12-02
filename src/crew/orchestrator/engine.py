@@ -15,6 +15,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Callable, Coroutine, Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 from crew.agents import payloads
@@ -57,6 +58,7 @@ from crew.orchestrator.permissions import PermissionBroker
 from crew.orchestrator.review import ReviewStage
 from crew.orchestrator.state_machine import is_terminal, retry_target
 from crew.orchestrator.support import (
+    ACTIVITY_LOG,
     CANCEL_POLL_SECONDS,
     CURRENT_RUN,
     LINKED_DOCS_MAX_CHARS,
@@ -107,7 +109,11 @@ class Orchestrator(ImplementationStage, IntegrationStage, ReviewStage, Permissio
         self.provider = provider
         self.ask_permission = ask_permission
         self.runtime = AgentRuntime(
-            project.store, provider, project.config, permission_dir=self._permission_dir
+            project.store,
+            provider,
+            project.config,
+            permission_dir=self._permission_dir,
+            progress=self._agent_progress,
         )
         self.notify: Notify = notify or (lambda _msg: None)
         self._rate_limited = False
@@ -588,6 +594,23 @@ class Orchestrator(ImplementationStage, IntegrationStage, ReviewStage, Permissio
 
     def _run_dir(self, run: Run):
         return self.p.paths.run_dir(run.id)
+
+    def _agent_progress(self, run_id: str, role: Role, task_key: str | None, text: str) -> None:
+        """Show what an agent is doing and append it to the run's activity log.
+
+        ``text`` is already redacted by the provider. The log is best effort: a
+        write error must never fail the agent execution it describes.
+        """
+        who = role.value + (f"[{task_key}]" if task_key else "")
+        self.notify(f"  · {who}: {text}")
+        line = f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ} {who}: {text}\n"
+        try:
+            path = self.p.paths.run_dir(run_id) / ACTIVITY_LOG
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as fh:
+                fh.write(line)
+        except OSError:
+            log.debug("could not write activity log for %s", run_id, exc_info=True)
 
     def _cleanup_clean_worktrees(self, run_id: str) -> tuple[list[str], list[str]]:
         """Remove CREW worktrees that hold no uncommitted work. Branches are kept.

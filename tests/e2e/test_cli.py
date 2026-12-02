@@ -63,6 +63,19 @@ def test_full_cli_flow(in_repo):
     assert invoke("report", run_id, "--path").output.strip().endswith("final-report.md")
 
 
+def test_logs_show_agent_activity(in_repo):
+    invoke("init", "--provider", "fake")
+    run_id = run_id_from(invoke("run", "x").output)
+    invoke("approve-plan", run_id)
+    result = invoke("logs", run_id)
+    assert result.exit_code == 0
+    assert "director: fake director working" in result.output
+    assert "implementer[part-a]: fake implementer working" in result.output
+    followed = invoke("logs", run_id, "--follow")  # stops at the final-approval gate
+    assert followed.exit_code == 0 and "AWAITING_FINAL_APPROVAL" in followed.output
+    assert invoke("logs", "nope").exit_code == 5
+
+
 def test_wrong_gate_returns_transition_exit_code(in_repo):
     invoke("init", "--provider", "fake")
     run_id = run_id_from(invoke("run", "x").output)
