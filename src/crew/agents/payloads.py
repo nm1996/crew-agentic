@@ -214,6 +214,34 @@ def conflict_prompt(
     )
 
 
+FAILED_OUTPUT_CHARS = 6_000
+
+
+def failed_verification_description(commands: list[CommandExecution]) -> str:
+    """Correction task text for verification commands that failed after integration."""
+    lines = [
+        "These verification commands, run by CREW on the integrated change, failed.",
+        "Make them pass. Fix the cause in the code or in tests this run added; never",
+        "weaken, skip or delete existing tests. If a failure is unrelated to this run's",
+        "change (it also fails without it), do not touch unrelated code: say so in",
+        "`limitations`.",
+        "",
+    ]
+    for c in commands:
+        argv = " ".join(json.loads(c.argv_json))
+        status = "timed out" if c.timed_out else f"exit {c.exit_code}"
+        output = ((c.stdout or "") + ("\n" + c.stderr if c.stderr else "")).strip()
+        lines += [
+            f"### `{argv}` — {status}",
+            "",
+            "```",
+            output[-FAILED_OUTPUT_CHARS:],
+            "```",
+            "",
+        ]
+    return "\n".join(lines)
+
+
 def correction_description(findings: list[dict[str, Any]]) -> str:
     lines = ["Fix the following blocking review findings in the integrated change:", ""]
     for i, f in enumerate(findings, 1):

@@ -393,6 +393,27 @@ Three causes in the defaults, not in the workflow:
 
 Gates, permissions and the workflow are unchanged.
 
+## D28. A red build is fixed before it is reviewed
+
+Failing verification commands used to change nothing: the run went on to the Reviewer,
+and only a finding the Reviewer chose to mark blocking started a correction. A cheaper
+or hurried Reviewer could let a red build through to the Evaluator and the developer,
+and every review of a red build was spent on code that had to change anyway.
+
+- After integration, if any verification command of the current cycle failed or timed
+  out and correction cycles remain, `REVIEWING` records `verification_failed` and moves
+  to `CHANGES_REQUESTED` without invoking the Reviewer (no state-machine change, like
+  the evaluation skip in D26). The correction task contains each failing command with
+  the last 6 kB of its output; its acceptance criteria are "`<command>` exits 0".
+- The task text tells the Implementer not to weaken tests and, when a failure is
+  unrelated to the run (it fails on the base commit too), to report it instead of
+  changing unrelated code. CREW does not run the commands on the base commit to tell
+  the two apart: that would double verification time on every run. The cost of an
+  already-red base is bounded by `max_correction_cycles`.
+- At the limit with failing commands, the Reviewer and Evaluator run as before and
+  `correction_limit_reached` is recorded, so the evaluation skip never applies.
+- The Reviewer prompt now states that a failing CREW verification command is blocking.
+
 ## Releases
 
 Version tags `vX.Y.Z` trigger `.github/workflows/release.yml`: the tag must equal the
