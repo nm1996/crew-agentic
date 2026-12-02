@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows
   it (D29).
 
 ### Changed
+- Failing verification commands start a correction cycle straight away, with the
+  command output in the correction task, instead of relying on the Reviewer to flag
+  them. The Reviewer runs once the change is green (D28).
 - New projects start with `profile: balanced`, `review_context: summary` and
   `skip_evaluation_max_lines: 150`. Existing configs are not changed (D27).
 - Claude Code is started with `--exclude-dynamic-system-prompt-sections`, so agents in
