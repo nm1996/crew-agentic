@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- The Python distribution is renamed from `crew-cli` (taken on PyPI by another project)
+  to `crew-agentic`. The command is still `crew`. To switch an existing install:
+  `uv tool uninstall crew-cli`, then install `crew-agentic`.
+
+### Added
+- The release workflow can publish to PyPI with trusted publishing; it is off until the
+  repository variable `PUBLISH_TO_PYPI` is `true`.
+
 ## [0.8.0] - 2026-12-02
 
 ### Added

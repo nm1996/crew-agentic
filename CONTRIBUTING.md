@@ -50,6 +50,9 @@ secret and start the **Claude smoke** workflow manually (Actions → Claude smok
    builds the wheel/sdist and publishes the GitHub release with the changelog section.
    Without a local tag push (e.g. from a phone), run **Actions → Release → Run workflow**
    on `main` instead: it tags that commit `vX.Y.Z` and publishes the same release.
+5. When the repository variable `PUBLISH_TO_PYPI` is `true`, the same workflow also
+   publishes the wheel and sdist to PyPI as `crew-agentic` through trusted publishing
+   (configured once on pypi.org: workflow `release.yml`, environment `pypi`).
 
 ### Database migrations
 

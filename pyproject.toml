@@ -1,5 +1,5 @@
 [project]
-name = "crew-cli"
+name = "crew-agentic"
 version = "0.8.0"
 description = "Local-first AI development orchestration CLI: plan, implement, review and evaluate changes with approval gates."
 readme = "README.md"

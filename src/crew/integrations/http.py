@@ -75,7 +75,7 @@ class HttpClient:
         headers = {
             "Authorization": self._auth,
             "Accept": "application/json",
-            "User-Agent": f"crew-cli/{__version__}",
+            "User-Agent": f"crew-agentic/{__version__}",
         }
         body = None
         if payload is not None:

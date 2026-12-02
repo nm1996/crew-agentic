@@ -24,7 +24,7 @@ crew --version
 ```
 
 Upgrade after pulling changes: `uv tool install --reinstall .`
-Uninstall: `uv tool uninstall crew-cli`.
+Uninstall: `uv tool uninstall crew-agentic` (releases up to 0.8.0 were named `crew-cli`).
 
 Alternatives:
 
