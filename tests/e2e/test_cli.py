@@ -76,6 +76,40 @@ def test_logs_show_agent_activity(in_repo):
     assert invoke("logs", "nope").exit_code == 5
 
 
+def interactive_run(answers: str):
+    invoke("init", "--provider", "fake")
+    result = runner.invoke(app, ["run", "Add a thing", "-i"], input=answers, catch_exceptions=False)
+    assert result.exit_code == 0, result.output
+    return result
+
+
+def test_interactive_run_asks_at_both_gates(in_repo):
+    result = interactive_run("a\na\n")
+    assert "Create part A" in result.output  # the plan was shown before the question
+    assert "CREW report" in result.output  # the evidence was shown before the question
+    assert "is COMPLETED" in result.output
+
+
+def test_interactive_reject_records_the_reason(in_repo):
+    result = interactive_run("r\ntoo broad\n")
+    assert "is PLAN_REJECTED" in result.output
+    assert "too broad" in invoke("show", run_id_from(result.output)).output
+
+
+@pytest.mark.parametrize(
+    ("answers", "state"),
+    [
+        ("\n", "AWAITING_PLAN_APPROVAL"),  # Enter means later: nothing approved by default
+        ("", "AWAITING_PLAN_APPROVAL"),  # no input at all
+        ("x\nl\n", "AWAITING_PLAN_APPROVAL"),
+        ("a\nl\n", "AWAITING_FINAL_APPROVAL"),
+    ],
+)
+def test_interactive_later_leaves_the_run_at_its_gate(in_repo, answers, state):
+    result = interactive_run(answers)
+    assert f"is {state}" in result.output
+
+
 def test_wrong_gate_returns_transition_exit_code(in_repo):
     invoke("init", "--provider", "fake")
     run_id = run_id_from(invoke("run", "x").output)

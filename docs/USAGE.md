@@ -15,6 +15,11 @@ crew plan 20261126-113753-5b15          # tasks, dependencies, acceptance criter
 crew approve-plan 20261126-113753-5b15  # or: crew reject-plan <id> -m "reason"
 ```
 
+Or do it all in one command: `crew run -i "…"` prints the plan and asks
+`[a]pprove, [r]eject, [l]ater`, then prints the report at the final gate and asks again.
+Pressing Enter means *later*: the run waits at its gate and nothing is approved by default.
+The gates and what they record are the same as with the separate commands.
+
 Approval requires a clean working tree. CREW then, in the foreground:
 
 1. creates an integration branch `crew/<run>/integration` from the base commit;
@@ -88,7 +93,7 @@ specifications with `--doc` or `--file`.
 | `crew init [--name N] [--provider claude_code\|fake] [--no-detect]` | Create `.crew/` in the current repository; detects the build system and sets test commands and agent shell rules. Idempotent, never overwrites. |
 | `crew doctor` | Diagnose Python, Git, repository, config, database and Claude CLI. Exit 1 on any FAIL. |
 | `crew configure [key=value ...]` | Show config, or set dotted keys (validated before writing). Values are YAML: `2`, `true`, `["a", "b"]`. |
-| `crew run ["<request>"] [--file F] [--issue KEY] [--doc REF]… [--pr-comments N]` | Create a run (from text, an issue or PR review comments, with linked docs), analyse, plan, stop at the plan gate. |
+| `crew run ["<request>"] [--file F] [--issue KEY] [--doc REF]… [--pr-comments N] [-i]` | Create a run (from text, an issue or PR review comments, with linked docs), analyse, plan, stop at the plan gate. With `-i`/`--interactive`, show the plan and later the report and ask at each gate. |
 | `crew publish <id> [--pr] [--draft] [--review] [--docs] [--no-issue] [--yes]` | Share a COMPLETED run: PR, review, issue comment/transition, report page. See [INTEGRATIONS.md](INTEGRATIONS.md). |
 | `crew plan <id>` | Show the plan. |
 | `crew approve-plan <id> [-m note] [--no-continue]` | Approve and execute through to the final gate (`--no-continue`: record approval only, continue with `resume`). |

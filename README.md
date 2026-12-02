@@ -76,6 +76,9 @@ git merge --no-ff crew/<run-id>/integration   # you merge, when you choose to
 sets the test command CREW runs and lets agents run your build and tests. Nothing else is
 allowed. See [what it sets](docs/CONFIGURATION.md#what-crew-init-sets).
 
+Prefer one command? `crew run -i "…"` shows the plan and the report in the terminal and
+asks for each approval there.
+
 To try it without Claude, use the deterministic fake provider:
 `crew init --provider fake`.
 

@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
   `uv tool uninstall crew-cli`, then install `crew-agentic`.
 
 ### Added
+- `crew run --interactive` / `-i`: shows the plan and later the report, and asks at each
+  approval gate in the same command. Enter means later; nothing is approved by default.
 - The release workflow can publish to PyPI with trusted publishing; it is off until the
   repository variable `PUBLISH_TO_PYPI` is `true`.
 
