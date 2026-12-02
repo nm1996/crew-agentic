@@ -62,7 +62,8 @@ cheaper review settings; it prints what it found. See
 It also adds `.crew/` to `.git/info/exclude` (a local, untracked file) so CREW state never
 shows up in `git status` and your `.gitignore` is not touched.
 
-Then configure how CREW verifies changes, for example for a Python project:
+If nothing was detected, or you want more checks, configure them yourself, for example
+for a Python project:
 
 ```bash
 crew configure 'execution.verification_commands=["uv run pytest -q"]' \

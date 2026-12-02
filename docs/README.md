@@ -26,7 +26,7 @@ important decisions and risky actions require explicit approval.
 | [TECHNICAL_SPEC.md](TECHNICAL_SPEC.md) | Stack, CLI contract, configuration, provider interface, persistence, Git, artifacts, testing. |
 | [SECURITY.md](SECURITY.md) | Safety requirements, command policy, prompt injection, secrets, threat model. |
 | [DECISIONS.md](DECISIONS.md) | Decisions taken during implementation and known limitations. |
-| [ROADMAP.md](ROADMAP.md) | Milestones M0–M6 and their status. |
+| [ROADMAP.md](ROADMAP.md) | Milestones M0–M9 (done) and M10 candidates. |
 
 ## Product principles
 
