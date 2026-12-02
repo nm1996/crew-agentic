@@ -43,7 +43,8 @@ secret and start the **Claude smoke** workflow manually (Actions → Claude smok
 
 1. Move the `## [Unreleased]` entries in `CHANGELOG.md` under a new `## [X.Y.Z] - date`.
 2. Set `version` in `pyproject.toml` and `src/crew/__init__.py`, run `uv lock`.
-3. Commit (`build: release X.Y.Z`), push, wait for CI to pass.
+3. Open a PR titled `build: release X.Y.Z` and merge it once `ci-ok` passes (`main` is
+   protected; nothing is pushed to it directly).
 4. `git tag -a vX.Y.Z -m "CREW X.Y.Z" && git push origin vX.Y.Z` — the Release workflow
    builds the wheel/sdist and publishes the GitHub release with the changelog section.
    Without a local tag push (e.g. from a phone), run **Actions → Release → Run workflow**
