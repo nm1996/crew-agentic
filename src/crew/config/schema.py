@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-CONFIG_VERSION = 1
+CONFIG_VERSION: Literal[1] = 1
 MAX_IMPLEMENTERS_HARD_LIMIT = 2
 MAX_CORRECTION_CYCLES_HARD_LIMIT = 5
 SHELL_RULE_PREFIXES = ("Bash(", "PowerShell(")

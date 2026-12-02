@@ -111,7 +111,7 @@ class Orchestrator(ImplementationStage, IntegrationStage, ReviewStage, Permissio
         )
         self.notify: Notify = notify or (lambda _msg: None)
         self._rate_limited = False
-        self._git_lock: tuple[asyncio.AbstractEventLoop, asyncio.Lock] | None = None
+        self._git_lock = None
         self._handlers: dict[RunState, Callable[[Run], None]] = {
             RunState.CREATED: self._start,
             RunState.ANALYZING: self._analyze,
@@ -651,10 +651,9 @@ class Orchestrator(ImplementationStage, IntegrationStage, ReviewStage, Permissio
         completed = run.state == RunState.COMPLETED
         for branch in git.branches(f"{prefix}*"):
             if branch == integration:
-                merged = (
-                    bool(run.base_branch)
-                    and git.branch_exists(run.base_branch)
-                    and (git.is_ancestor(integration, run.base_branch))
+                base = run.base_branch
+                merged = bool(
+                    base and git.branch_exists(base) and git.is_ancestor(integration, base)
                 )
                 deletable = merged or not completed
                 reason = "not merged into " + (run.base_branch or "the base branch") + " yet"

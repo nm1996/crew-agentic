@@ -96,7 +96,8 @@ def extract_json_object(text: str) -> dict[str, Any]:
 
 def parse_cli_output(stdout: str) -> ParsedResult:
     envelope = _load_envelope(stdout)
-    result_text = envelope.get("result") if isinstance(envelope.get("result"), str) else ""
+    raw_result = envelope.get("result")
+    result_text = raw_result if isinstance(raw_result, str) else ""
     if envelope.get("is_error") or envelope.get("subtype") not in (None, "success"):
         detail = result_text or envelope.get("subtype") or "unknown error"
         if is_usage_limit(detail):
@@ -118,7 +119,9 @@ def parse_cli_output(stdout: str) -> ParsedResult:
     cost = envelope.get("total_cost_usd")
     turns = envelope.get("num_turns")
     session = envelope.get("session_id")
-    raw_usage = envelope.get("usage") if isinstance(envelope.get("usage"), dict) else {}
+    raw_usage = envelope.get("usage")
+    if not isinstance(raw_usage, dict):
+        raw_usage = {}
     usage = {k: int(raw_usage[k]) for k in USAGE_FIELDS if isinstance(raw_usage.get(k), int)}
     model_usage = envelope.get("modelUsage")
     models = sorted(model_usage) if isinstance(model_usage, dict) else []

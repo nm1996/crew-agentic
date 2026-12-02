@@ -10,8 +10,6 @@ from pathlib import Path
 from typing import Any
 
 from crew.agents import payloads
-from crew.agents.runtime import AgentRuntime
-from crew.config.schema import CrewConfig
 from crew.domain.enums import (
     Role,
     RunState,
@@ -23,12 +21,8 @@ from crew.domain.errors import (
     PreconditionError,
 )
 from crew.domain.task_graph import topological_order
-from crew.orchestrator.support import (
-    Notify,
-    Project,
-)
+from crew.orchestrator.host import StageHost
 from crew.persistence.models import JsonMixin, Run
-from crew.persistence.store import Store
 from crew.reporting import renderer
 from crew.security.execution_policy import (
     classify_command,
@@ -41,14 +35,7 @@ from crew.security.sandbox import check_available as check_sandbox
 from crew.security.sandbox import wrap as wrap_in_sandbox
 
 
-class IntegrationStage:
-    # Provided by Orchestrator (engine.py).
-    p: Project
-    store: Store
-    config: CrewConfig
-    runtime: AgentRuntime
-    notify: Notify
-
+class IntegrationStage(StageHost):
     def _integrate(self, run: Run) -> None:
         ws = self.p.workspace
         path = ws.integration_path(run.id)

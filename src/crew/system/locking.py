@@ -7,9 +7,10 @@ Both locks disappear with the process, so a crash never leaves a stale lock.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
-if os.name == "nt":
+if sys.platform == "win32":
     import msvcrt
 
     def _lock(fd: int) -> bool:

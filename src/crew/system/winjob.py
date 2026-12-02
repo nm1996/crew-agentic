@@ -14,13 +14,13 @@ On non-Windows platforms every function is a no-op.
 
 from __future__ import annotations
 
-import os
+import sys
 import threading
 
 _jobs: dict[int, int] = {}  # pid -> job handle
 _lock = threading.Lock()
 
-if os.name == "nt":
+if sys.platform == "win32":
     import ctypes
     from ctypes import wintypes
 

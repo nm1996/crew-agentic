@@ -473,6 +473,7 @@ def cleanup(
         else [run_id]
     )
     for rid in runs:
+        assert rid is not None  # guaranteed by the either/or check above
         report = orch.cleanup(rid, branches=branches)
         console.print(
             f"[bold]{rid}[/]: removed {len(report.removed_worktrees)} worktree(s), "
@@ -632,8 +633,8 @@ def show(
     ex = Table(title="Agent executions", show_header=True, header_style="bold")
     for col in ("Id", "Role", "Status", "Cost $", "Error"):
         ex.add_column(col)
-    for e in executions:
-        ex.add_row(e.id, e.role, e.status, f"{e.cost_usd or 0:.4f}", (e.error or "")[:80])
+    for x in executions:
+        ex.add_row(x.id, x.role, x.status, f"{x.cost_usd or 0:.4f}", (x.error or "")[:80])
     console.print(ex)
     for a in artifacts:
         console.print(f"  artifact {a.name}: {a.path}")

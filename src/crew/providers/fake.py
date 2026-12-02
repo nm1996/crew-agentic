@@ -118,8 +118,7 @@ class FakeProvider:
             if self.delay_seconds:
                 await asyncio.sleep(self.delay_seconds)
             result = self.handlers[request.role](request)
-            if asyncio.iscoroutine(result):
-                result = await result
-            return AgentResult(output=result, raw_text="(fake)", cost_usd=self.cost_per_call)
+            output = await result if isinstance(result, Awaitable) else result
+            return AgentResult(output=output, raw_text="(fake)", cost_usd=self.cost_per_call)
         finally:
             self.active -= 1

@@ -159,7 +159,7 @@ def new_project_config(
     config = CrewConfig(
         project=ProjectSettings(name=name),
         provider=ProviderSettings(
-            default=provider,  # type: ignore[arg-type]
+            default=provider,
             claude_code=ClaudeCodeSettings(
                 profile=NEW_PROJECT_PROFILE,
                 implementer_bash_rules=implementer,

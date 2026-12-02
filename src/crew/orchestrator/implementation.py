@@ -13,8 +13,6 @@ from typing import Any
 
 from crew.agents import payloads
 from crew.agents.contracts import ImplementationReport
-from crew.agents.runtime import AgentRuntime
-from crew.config.schema import CrewConfig
 from crew.domain.enums import (
     Role,
     RunState,
@@ -31,29 +29,20 @@ from crew.domain.task_graph import (
     is_blocked,
     is_ready,
 )
+from crew.orchestrator.host import StageHost
 from crew.orchestrator.support import (
     CANCEL_POLL_SECONDS,
-    Notify,
-    Project,
     RunCancelled,
     expect_type,
     stop_task,
 )
 from crew.persistence.models import JsonMixin, Run, Task, utcnow
-from crew.persistence.store import Store
 from crew.reporting import renderer
 
 log = logging.getLogger(__name__)
 
 
-class ImplementationStage:
-    # Provided by Orchestrator (engine.py).
-    p: Project
-    store: Store
-    config: CrewConfig
-    runtime: AgentRuntime
-    notify: Notify
-
+class ImplementationStage(StageHost):
     def _implement(self, run: Run) -> None:
         self.p.workspace.ensure_integration_worktree(run.id, run.base_commit)
         asyncio.run(self._implement_async(run))
@@ -84,8 +73,8 @@ class ImplementationStage:
         try:
             while True:
                 if self.store.is_cancel_requested(run.id):
-                    for t in running.values():
-                        t.cancel()
+                    for job in running.values():
+                        job.cancel()
                     await asyncio.gather(*running.values(), return_exceptions=True)
                     return
                 tasks = self.store.tasks(run.id, cycle=run.correction_cycle)

@@ -9,8 +9,6 @@ from typing import Any
 
 from crew.agents import payloads
 from crew.agents.contracts import EvaluationReport, ReviewReport
-from crew.agents.runtime import AgentRuntime
-from crew.config.schema import CrewConfig
 from crew.domain.enums import (
     ExecutionStatus,
     Role,
@@ -19,24 +17,15 @@ from crew.domain.enums import (
     TaskStatus,
 )
 from crew.domain.task_graph import RESERVED_PREFIX
+from crew.orchestrator.host import StageHost
 from crew.orchestrator.support import (
-    Notify,
-    Project,
     expect_type,
 )
 from crew.persistence.models import JsonMixin, Run, Task
-from crew.persistence.store import Store
 from crew.reporting import renderer
 
 
-class ReviewStage:
-    # Provided by Orchestrator (engine.py).
-    p: Project
-    store: Store
-    config: CrewConfig
-    runtime: AgentRuntime
-    notify: Notify
-
+class ReviewStage(StageHost):
     def _integrated_diff(self, run: Run) -> str:
         """The integrated change as markdown, in the configured review_context mode."""
         git, branch = self.p.git, self.p.workspace.integration_branch(run.id)

@@ -165,7 +165,8 @@ def handle(message: dict[str, Any], directory: Path, timeout: float) -> dict[str
         if params.get("name") != TOOL_NAME:
             return _error(msg_id, -32602, f"unknown tool {params.get('name')!r}")
         args = params.get("arguments") or {}
-        tool_input = args.get("input") if isinstance(args.get("input"), dict) else {}
+        raw_input = args.get("input")
+        tool_input = raw_input if isinstance(raw_input, dict) else {}
         decision = decide(str(args.get("tool_name", "")), tool_input, directory, timeout)
         result = {"content": [{"type": "text", "text": json.dumps(decision)}]}
     elif method == "ping":
