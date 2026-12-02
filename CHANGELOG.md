@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-02
+
 ### Added
 - `crew init` detects the build system at the repository root (uv/pytest, npm/pnpm/yarn,
   Maven, Gradle, Go, Cargo) and sets `verification_commands` plus scoped Implementer and
