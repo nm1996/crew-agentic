@@ -4,6 +4,10 @@ Project configuration lives in `.crew/config.yaml` and is validated with Pydanti
 (`src/crew/config/schema.py`) every time CREW starts. Unknown keys are errors. Change
 values with `crew configure key=value` (validated before writing) or edit the file.
 
+The block below shows the schema defaults, which apply to any key a config leaves out.
+`crew init` writes a few different starting values for new projects; see
+[What `crew init` sets](#what-crew-init-sets).
+
 ```yaml
 version: 1
 project:
@@ -65,6 +69,35 @@ These are not just defaults; values outside them are rejected:
 | `git.worktree_directory` | must be under `.crew/` | CREW only writes to paths it owns. |
 | `execution.verification_commands` | no shells (`sh`, `bash`, `cmd`, `powershell`), no `rm`/`sudo`/`del`/network tools, no pipes or redirects; Windows batch files (`npm.cmd`) without cmd.exe metacharacters | They run unattended, without a shell. |
 
+## What `crew init` sets
+
+A new `config.yaml` (an existing one is never touched) starts from the schema defaults
+with these changes (D27):
+
+| Key | Value | Why |
+|---|---|---|
+| `execution.verification_commands` | detected test command | CREW records test evidence |
+| `provider.claude_code.implementer_bash_rules` | detected build/test commands | Implementers can run what they write |
+| `provider.claude_code.reviewer_bash_rules` | detected test command | the Reviewer can check claims |
+| `provider.claude_code.profile` | `balanced` | Sonnet review/evaluation, Opus Implementers |
+| `execution.review_context` | `summary` | no whole diff in review prompts |
+| `execution.skip_evaluation_max_lines` | `150` | no Evaluator for small, green changes |
+
+Detection looks only at build files in the repository root and runs nothing:
+
+| Found | Verification command | Implementer may run |
+|---|---|---|
+| `pyproject.toml` + `uv.lock` (pytest configured or `tests/`) | `uv run pytest` | `uv run pytest`, `uv run ruff` (if configured) |
+| `pyproject.toml` without `uv.lock` | `python -m pytest` | same with `python -m` |
+| `package.json` with a real `test` script | `npm test` (`pnpm`/`yarn` by lockfile) | `test`, and `build`/`lint`/`typecheck` scripts |
+| `pom.xml` | `mvn -q -B verify` (`./mvnw` if present) | `verify`, `test`, `compile` |
+| `build.gradle[.kts]` | `gradle --quiet test` (`./gradlew` if present) | `test`, `build` |
+| `go.mod` | `go test ./...` | `go test`, `go build`, `go vet` |
+| `Cargo.toml` | `cargo test` | `cargo test`, `cargo build`, `cargo check` |
+
+`crew init` prints what it found. `crew init --no-detect` keeps the lists empty. Without
+any of these, agents cannot build or test, and simple changes often come back unverified.
+
 ## Verification commands
 
 Commands in `execution.verification_commands` are executed **by CREW** (not by an agent)
@@ -122,9 +155,9 @@ command earlier in the list.
 
 ## Bash rules for agents
 
-By default Implementers can read and edit files only, and read-only roles can only read.
-To let an Implementer run tests itself, grant narrowly scoped rules in Claude Code
-permission-rule syntax:
+Without rules Implementers can read and edit files only, and read-only roles can only
+read. `crew init` grants rules for the build it detects (see above); to add more, grant
+narrowly scoped rules in Claude Code permission-rule syntax:
 
 ```bash
 crew configure 'provider.claude_code.implementer_bash_rules=["Bash(uv run pytest:*)"]'

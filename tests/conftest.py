@@ -10,6 +10,7 @@ import pytest
 
 from crew.application.project import build_project, init_project, make_orchestrator
 from crew.config.loader import ProjectPaths, load_config, write_config
+from crew.config.schema import CrewConfig, ProjectSettings, ProviderSettings
 from crew.orchestrator.engine import Orchestrator, Project
 from crew.providers.fake import FakeProvider
 
@@ -40,6 +41,12 @@ def repo(tmp_path: Path) -> Path:
 def project(repo: Path) -> Project:
     init_project(repo, provider="fake")
     paths = ProjectPaths(repo)
+    # Workflow tests start from the schema defaults; the config `init` writes for new
+    # projects (profile, review context, evaluation skip) is covered in test_init.py.
+    config = CrewConfig(
+        project=ProjectSettings(name=repo.name), provider=ProviderSettings(default="fake")
+    )
+    write_config(paths, config)
     return build_project(paths, load_config(paths))
 
 

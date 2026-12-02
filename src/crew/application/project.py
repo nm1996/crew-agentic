@@ -10,6 +10,7 @@ from typing import Any
 
 import yaml
 
+from crew.config.detect import detect_stacks
 from crew.config.loader import (
     ProjectPaths,
     find_project_root,
@@ -17,7 +18,13 @@ from crew.config.loader import (
     parse_config,
     write_config,
 )
-from crew.config.schema import CrewConfig, ProjectSettings, ProviderSettings
+from crew.config.schema import (
+    ClaudeCodeSettings,
+    CrewConfig,
+    ExecutionSettings,
+    ProjectSettings,
+    ProviderSettings,
+)
 from crew.domain.errors import ConfigError, PreconditionError
 from crew.orchestrator.engine import CURRENT_RUN, AskPermission, Notify, Orchestrator, Project
 from crew.persistence.database import migrate
@@ -127,10 +134,54 @@ class InitResult:
     root: Path
     created: list[str] = field(default_factory=list)
     kept: list[str] = field(default_factory=list)
+    detected: list[str] = field(default_factory=list)  # build systems found by init
+
+
+# Starting point for new projects (D27). The schema defaults stay unchanged, so
+# configs written before 0.8.0 behave as they did.
+NEW_PROJECT_PROFILE = "balanced"
+NEW_PROJECT_REVIEW_CONTEXT = "summary"
+NEW_PROJECT_SKIP_EVALUATION_MAX_LINES = 150
+
+
+def new_project_config(
+    root: Path, name: str, provider: str, *, detect: bool = True
+) -> tuple[CrewConfig, list[str]]:
+    """The config ``init`` writes, and the names of the build systems it detected."""
+    stacks = detect_stacks(root) if detect else []
+    verification: list[str | list[str]] = []
+    implementer: list[str] = []
+    reviewer: list[str] = []
+    for stack in stacks:
+        verification += stack.verification_commands
+        implementer += stack.rules(stack.implementer_commands)
+        reviewer += stack.rules(stack.reviewer_commands)
+    config = CrewConfig(
+        project=ProjectSettings(name=name),
+        provider=ProviderSettings(
+            default=provider,  # type: ignore[arg-type]
+            claude_code=ClaudeCodeSettings(
+                profile=NEW_PROJECT_PROFILE,
+                implementer_bash_rules=implementer,
+                reviewer_bash_rules=reviewer,
+            ),
+        ),
+        execution=ExecutionSettings(
+            verification_commands=verification,
+            review_context=NEW_PROJECT_REVIEW_CONTEXT,
+            # Needs passing verification commands, so it only applies when some exist.
+            skip_evaluation_max_lines=NEW_PROJECT_SKIP_EVALUATION_MAX_LINES,
+        ),
+    )
+    return config, [s.name for s in stacks]
 
 
 def init_project(
-    directory: Path, *, name: str | None = None, provider: str = "claude_code"
+    directory: Path,
+    *,
+    name: str | None = None,
+    provider: str = "claude_code",
+    detect: bool = True,
 ) -> InitResult:
     """Create ``.crew/`` in the Git repository containing ``directory``.
 
@@ -153,9 +204,8 @@ def init_project(
         load_config(paths)  # validate, but never overwrite
         result.kept.append(str(paths.config_file.relative_to(root)))
     else:
-        config = CrewConfig(
-            project=ProjectSettings(name=name or root.name),
-            provider=ProviderSettings(default=provider),  # type: ignore[arg-type]
+        config, result.detected = new_project_config(
+            root, name or root.name, provider, detect=detect
         )
         write_config(paths, config)
         result.created.append(str(paths.config_file.relative_to(root)))

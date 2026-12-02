@@ -184,6 +184,7 @@ src/crew/
   context/collector.py        bounded repository context, secret exclusions
   reporting/renderer.py       Markdown artifacts
   config/schema.py, loader.py configuration model, hard limits, YAML I/O
+  config/detect.py            build-system detection for `crew init`
   security/redaction.py       secret redaction (+ logging filter)
   security/execution_policy.py  command classification, guarded subprocess runner
   security/secret_files.py    secret file patterns (context exclusion, commit filter)

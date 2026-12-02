@@ -4,6 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+
+# A new push to a PR cancels its previous, now outdated, run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -48,3 +57,16 @@ jobs:
           git config --global init.defaultBranch main
       - run: uv sync --dev --locked
       - run: uv run pytest
+
+  # The one status check branch protection requires: matrix job names change when the
+  # matrix does, this name does not.
+  ci-ok:
+    if: always()
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All CI jobs passed
+        run: |
+          echo "lint: ${{ needs.lint.result }}, test: ${{ needs.test.result }}"
+          test "${{ needs.lint.result }}" = success
+          test "${{ needs.test.result }}" = success

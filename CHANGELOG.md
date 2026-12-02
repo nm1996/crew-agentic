@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `crew init` detects the build system at the repository root (uv/pytest, npm/pnpm/yarn,
+  Maven, Gradle, Go, Cargo) and sets `verification_commands` plus scoped Implementer and
+  Reviewer shell rules, so agents can build and test what they write. `--no-detect`
+  turns this off (D27).
+
+### Changed
+- New projects start with `profile: balanced`, `review_context: summary` and
+  `skip_evaluation_max_lines: 150`. Existing configs are not changed (D27).
+- Claude Code is started with `--exclude-dynamic-system-prompt-sections`, so agents in
+  different worktrees share the prompt cache (D27).
+
 ## [0.7.0] - 2026-11-27
 
 ### Added

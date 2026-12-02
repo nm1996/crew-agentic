@@ -54,6 +54,11 @@ crew doctor
   logs/crew.log      debug log (secrets redacted)
 ```
 
+For a new `config.yaml` it detects the build system (uv/pytest, npm/pnpm/yarn, Maven,
+Gradle, Go, Cargo) and sets the verification command and the agents' shell rules, plus
+cheaper review settings; it prints what it found. See
+[CONFIGURATION.md](CONFIGURATION.md#what-crew-init-sets).
+
 It also adds `.crew/` to `.git/info/exclude` (a local, untracked file) so CREW state never
 shows up in `git status` and your `.gitignore` is not touched.
 
