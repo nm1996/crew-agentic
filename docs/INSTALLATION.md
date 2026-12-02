@@ -15,6 +15,15 @@ CREW verifies all of this for you: `crew doctor`.
 
 ## Install the `crew` command
 
+From PyPI:
+
+```bash
+uv tool install crew-agentic     # or: pipx install crew-agentic
+crew --version
+```
+
+Upgrade: `uv tool upgrade crew-agentic`.
+
 From a clone of this repository:
 
 ```bash

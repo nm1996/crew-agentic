@@ -124,7 +124,7 @@ Ordered by value.
    permission decisions and streaming progress — deferred (D30).
 2. **Observability:** `stream-json` tool-use events per execution, `crew logs -f` — done (D29).
 3. **Interactive approvals** (`crew run --interactive`) — done; a TUI later.
-4. **PyPI release** with trusted publishing on tags — workflow ready, distribution renamed to `crew-agentic`; needs the PyPI side configured.
+4. **PyPI release** with trusted publishing — done: `crew-agentic` from 0.9.0.
 
 ## M0 — Foundation
 

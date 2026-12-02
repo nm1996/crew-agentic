@@ -5,7 +5,7 @@
 **A team of AI agents that works inside your Git repository and leaves you the decisions.**
 
 [![CI](https://github.com/nm1996/crew-agentic/actions/workflows/ci.yml/badge.svg)](https://github.com/nm1996/crew-agentic/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/nm1996/crew-agentic)](https://github.com/nm1996/crew-agentic/releases)
+[![PyPI](https://img.shields.io/pypi/v/crew-agentic)](https://pypi.org/project/crew-agentic/)
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
 [![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](docs/INSTALLATION.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -55,8 +55,8 @@ You need Python ≥ 3.12, Git ≥ 2.25, [uv](https://docs.astral.sh/uv/) and the
 offline demo does not need Claude.
 
 ```bash
-# Install the CLI (latest release, or `uv tool install .` from a clone)
-uv tool install https://github.com/nm1996/crew-agentic/releases/download/v0.9.0/crew_agentic-0.9.0-py3-none-any.whl
+# Install the CLI from PyPI (or `uv tool install .` from a clone)
+uv tool install crew-agentic
 
 # In the repository you want to work on
 cd ~/code/my-project
