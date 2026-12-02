@@ -68,6 +68,7 @@ Flags verified against `claude --help` (CLI 2.1.319):
 | Secrets | `--disallowedTools Read(**/.env),…` |
 | Spend | `--max-budget-usd` = min(per-call setting, remaining run budget) |
 | Hygiene | `--no-session-persistence`, role prompt via `--append-system-prompt` |
+| Prompt cache | `--exclude-dynamic-system-prompt-sections` (D27) |
 
 **Argument order:** security flags come first and free text (`--json-schema`,
 `--append-system-prompt`) last. If a free-text argument were ever mangled by a platform
@@ -362,6 +363,35 @@ per task. Controls added in 0.4.0:
   and finding the build. The Director already explored it, so its plan carries
   `project_notes` that go into every Implementer prompt; the Director prompt also states
   the per-task cost so it does not split small changes into many sequential tasks.
+
+## D27. Defaults that let agents verify, and cost less
+
+Users reported runs that cost more than expected and simple requests delivered poorly.
+Three causes in the defaults, not in the workflow:
+
+- **Agents could not build or test.** After `crew init`, `verification_commands` and both
+  `*_bash_rules` lists were empty, so Implementers wrote code blind, CREW recorded no test
+  evidence and the Reviewer judged from the diff alone. The reference run only worked
+  because those were configured by hand. `crew init` now detects the build at the
+  repository root (`crew.config.detect`) and fills all three with narrow, scoped rules
+  for test/build commands. It reads build files only and runs nothing. These rules let
+  agent-written test code run as the developer (as verification commands already did);
+  the sandbox advice in SECURITY.md applies. `--no-detect` keeps the old behaviour.
+- **Every role on the most expensive model, whole diff in review prompts, Evaluator on
+  every change.** New configs start with `profile: balanced`, `review_context: summary`
+  and `skip_evaluation_max_lines: 150`. Measured in the reference example: review and
+  evaluation drop by about three quarters while Implementers keep the strongest model.
+  The evaluation skip needs passing verification commands, which detection now provides.
+  Schema defaults are unchanged, so existing configs (which store every key) and configs
+  written by hand behave as before.
+- **No prompt-cache reuse between agents.** Each agent runs in its own worktree, and the
+  cwd and git status are part of Claude Code's default system prompt, so every execution
+  re-wrote the whole system prompt and tool definitions to the cache.
+  `--exclude-dynamic-system-prompt-sections` (CLI 2.1.x; listed in `claude --help` of
+  2.1.334) moves those sections into the first user message, so the long shared prefix
+  is read from the cache by later executions within the cache lifetime.
+
+Gates, permissions and the workflow are unchanged.
 
 ## Releases
 

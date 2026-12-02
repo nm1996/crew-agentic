@@ -82,6 +82,13 @@ def test_never_bypasses_permissions(role, tmp_path):
     json.loads(_value(argv, "--json-schema"))
 
 
+@pytest.mark.parametrize("role", list(Role))
+def test_dynamic_prompt_sections_are_moved_out_for_cache_reuse(role, tmp_path):
+    argv = build_argv(CONFIG.provider.claude_code, make_request(role, tmp_path), "claude")
+    assert "--exclude-dynamic-system-prompt-sections" in argv
+    assert "--system-prompt" not in argv  # the flag only applies to the default prompt
+
+
 def test_parse_structured_output():
     out = json.dumps(
         {

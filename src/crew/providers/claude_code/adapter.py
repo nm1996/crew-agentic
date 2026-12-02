@@ -4,7 +4,8 @@ Invocation (flags verified against ``claude --help`` of CLI 2.1.x):
 
     claude -p --restricted --strict-mcp-config
            --permission-prompts none --permission-mode <dontAsk|acceptEdits>
-           --no-session-persistence --output-format json
+           --no-session-persistence --exclude-dynamic-system-prompt-sections
+           --output-format json
            --tools <list> --allowedTools <list> [--disallowedTools <list>]
            [--model M] [--max-budget-usd N]
            --json-schema <schema> --append-system-prompt <role instructions>
@@ -89,6 +90,10 @@ def build_argv(
         "--permission-mode",
         "acceptEdits" if caps.can_edit_files else "dontAsk",
         "--no-session-persistence",
+        # Every agent runs in a different worktree, so the cwd/git-status sections made
+        # each system prompt unique and nothing was reused from the prompt cache. Moved
+        # into the first user message, the shared prefix is cached across executions.
+        "--exclude-dynamic-system-prompt-sections",
         "--output-format",
         "json",
     ]
