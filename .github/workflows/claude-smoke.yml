@@ -22,8 +22,8 @@ jobs:
         run: |
           echo "::error::Set the ANTHROPIC_API_KEY repository secret to run this workflow."
           exit 1
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
       - name: Install Claude Code (Linux/macOS)
