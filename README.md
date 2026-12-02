@@ -1,8 +1,25 @@
+<div align="center">
+
 # CREW
 
-**Local-first AI development orchestration CLI.** CREW coordinates specialised AI agents to
-plan, implement, review and independently evaluate changes inside your Git repository,
-while you keep control through explicit approval gates.
+**A team of AI agents that works inside your Git repository and leaves you the decisions.**
+
+[![CI](https://github.com/nm1996/crew-agentic/actions/workflows/ci.yml/badge.svg)](https://github.com/nm1996/crew-agentic/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/nm1996/crew-agentic)](https://github.com/nm1996/crew-agentic/releases)
+[![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
+[![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](docs/INSTALLATION.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Cost](#what-a-run-costs) ·
+[Docs](#documentation) · [Changelog](CHANGELOG.md)
+
+</div>
+
+CREW is a local-first command-line tool. You describe a change; a Director agent plans it,
+Implementers build it in isolated Git worktrees, a Reviewer looks for defects, and an
+independent Evaluator checks the result against what you originally asked for. You approve
+the plan before any code is written and accept the result before anything is done. Your
+branch and working tree are never touched.
 
 ```text
 crew run "Add health checks to the API"
@@ -15,33 +32,35 @@ crew run "Add health checks to the API"
    └─ you accept or reject ───────► you merge; CREW pushes only on `crew publish`
 ```
 
-- **Human-controlled** – nothing is implemented before you approve the plan, nothing is
-  complete before you accept the result. These gates cannot be turned off in config.
-- **Safe by construction** – agents only ever run in CREW-owned worktrees; your working
-  tree and branch are never modified, stashed, reset or cleaned. CREW never merges into
-  your branch or deploys; its only push is the run's integration branch, when you run
-  `crew publish`. Permissions are enforced
-  by CLI flags, not prompts, and test commands can run in a bubblewrap/Docker sandbox.
-- **Observable** – every state transition, agent execution and command is recorded in
-  SQLite, with Markdown evidence reports per run.
-- **Recoverable** – kill the process at any point and `crew resume` continues safely;
-  `crew retry` picks a failed run up where it stopped. Cost profiles, per-role models
-  and a per-run budget keep spending in check (measured: $1.28–$3.34 for a small
-  Spring Boot service, see [docs/examples](docs/examples/README.md)).
+## Why CREW
+
+- **You stay in control.** Nothing is implemented before you approve the plan, and nothing
+  is final before you accept the result. These gates cannot be turned off in config.
+- **Safe by construction.** Agents run only in CREW-owned worktrees. Your working tree and
+  branch are never modified, stashed, reset or cleaned, and CREW never merges or deploys.
+  Permissions are enforced by CLI flags, not by prompts. Test commands can run in a
+  bubblewrap or Docker sandbox.
+- **Evidence, not claims.** CREW runs your tests itself and records the results. The
+  Reviewer and Evaluator see that evidence, and Implementer reports are labelled as claims.
+- **Observable and recoverable.** Every transition, agent execution and command is stored
+  in SQLite, with a Markdown report per run. Kill the process at any point: `crew resume`
+  continues and `crew retry` restarts a failed run where it stopped.
+- **Cost under control.** Cost profiles, per-role models, a per-run budget and a shared
+  prompt cache. `crew init` starts new projects with the cheaper settings.
 
 ## Quick start
 
-Requirements: Linux, macOS or Windows; Python ≥ 3.12; Git ≥ 2.25;
-[uv](https://docs.astral.sh/uv/), and the [Claude Code CLI](https://docs.claude.com/claude-code)
-installed and logged in (not needed for the offline demo).
+You need Python ≥ 3.12, Git ≥ 2.25, [uv](https://docs.astral.sh/uv/) and the
+[Claude Code CLI](https://docs.claude.com/claude-code), installed and logged in. The
+offline demo does not need Claude.
 
 ```bash
-# install the CLI (latest release, or `uv tool install .` from a clone)
+# Install the CLI (latest release, or `uv tool install .` from a clone)
 uv tool install https://github.com/nm1996/crew-agentic/releases/download/v0.7.0/crew_cli-0.7.0-py3-none-any.whl
 
-# in the repository you want to work on
+# In the repository you want to work on
 cd ~/code/my-project
-crew init                  # creates .crew/ (never overwrites anything)
+crew init                  # creates .crew/, detects your build and test commands
 crew doctor                # checks Git, Claude CLI, config, database
 
 crew run "Add a /health endpoint with a test"
@@ -53,24 +72,66 @@ crew accept <run-id>       # or: crew reject <run-id>
 git merge --no-ff crew/<run-id>/integration   # you merge, when you choose to
 ```
 
-Try it offline with the deterministic fake provider: `crew init --provider fake`.
+`crew init` recognises uv/pytest, npm/pnpm/yarn, Maven, Gradle, Go and Cargo projects. It
+sets the test command CREW runs and lets agents run your build and tests. Nothing else is
+allowed. See [what it sets](docs/CONFIGURATION.md#what-crew-init-sets).
 
-Working with Jira, GitHub, GitLab or Confluence? `crew run --issue PROJ-123`, then
-`crew publish <run-id> --pr` — see [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+To try it without Claude, use the deterministic fake provider:
+`crew init --provider fake`.
+
+## How it works
+
+| Role | Does | Can |
+|---|---|---|
+| **Director** | Reads the repository, writes the plan and splits it into tasks with acceptance criteria | read only |
+| **Implementer** | Completes one task in its own worktree (at most two run at once) | edit files and run your build/test commands |
+| **Reviewer** | Finds concrete defects in the integrated change; blocking findings start a correction cycle | read and run tests |
+| **External Evaluator** | Checks the result requirement by requirement against your original request | read only |
+
+CREW itself, not an agent, owns the workflow. It creates worktrees, merges task branches
+into an integration branch, resolves conflicts through an agent if needed, runs the
+verification commands, and enforces the approval gates. Details:
+[WORKFLOW.md](docs/WORKFLOW.md) · [AGENT_ROLES.md](docs/AGENT_ROLES.md) ·
+[SECURITY.md](docs/SECURITY.md).
+
+## Integrations
+
+Start a run from an issue and publish the result as a pull request:
+
+```bash
+crew run --issue PROJ-123
+crew publish <run-id> --pr
+```
+
+Jira, GitHub, GitLab, Confluence and plain Markdown folders are supported, see
+[INTEGRATIONS.md](docs/INTEGRATIONS.md). `crew publish` is the only time CREW pushes, and
+it pushes only the run's integration branch.
+
+## What a run costs
+
+Measured on a real run: a new Spring Boot service with four CRUD resources and integration
+tests ([full write-up](docs/examples/spring-boot-crud.md)).
+
+| Profile | Models | Cost | Integration tests | API checks passed |
+|---|---|---|---|---|
+| `default` | Opus everywhere | $3.34 | 69 | 25/25 |
+| `balanced` | Opus Implementers, Sonnet review | $2.87 | 59 | 25/25 |
+| `economy` | Sonnet / Haiku | **$1.28** | 36 | 25/25 |
+
+Figures are API-list equivalents reported by Claude Code. On a Claude subscription a run
+uses plan limits instead. Spending can be capped per run with
+`execution.max_run_budget_usd`.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [docs/INSTALLATION.md](docs/INSTALLATION.md) | Installing CREW, prerequisites, troubleshooting |
-| [docs/USAGE.md](docs/USAGE.md) | Walkthrough, every command, exit codes, recovery |
-| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | `.crew/config.yaml` reference and hard limits |
-| [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | Jira, GitHub, GitLab, Confluence: start runs from issues, publish PRs and reports |
-| [docs/examples/](docs/examples/README.md) | Measured real runs with cost breakdown (e.g. Spring Boot CRUD: $3.34, 14 min) |
-| [docs/README.md](docs/README.md) | Index of all specs: product, architecture, workflow, roles, security, technical spec, decisions, roadmap |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, conventions, tests |
-| [CLAUDE.md](CLAUDE.md) | Instructions for Claude Code working on this repository |
-| [CHANGELOG.md](CHANGELOG.md) | Release notes |
+| [Installation](docs/INSTALLATION.md) | Prerequisites, platform notes, troubleshooting |
+| [Usage](docs/USAGE.md) | Walkthrough, every command, exit codes, recovery |
+| [Configuration](docs/CONFIGURATION.md) | `.crew/config.yaml` reference, cost settings, hard limits |
+| [Integrations](docs/INTEGRATIONS.md) | Jira, GitHub, GitLab, Confluence |
+| [Examples](docs/examples/README.md) | Measured real runs with cost per role |
+| [Specifications](docs/README.md) | Product, architecture, workflow, roles, security, decisions, roadmap |
 
 ## Development
 
@@ -80,15 +141,15 @@ uv run pytest              # offline: no Claude credentials or network needed
 uv run ruff check . && uv run ruff format --check .
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Agents working on this
+repository follow [CLAUDE.md](CLAUDE.md).
 
 ## Status
 
-`0.7.0` — tested on Linux, macOS and Windows; see the
-[releases](https://github.com/nm1996/crew-agentic/releases). Single developer, Claude Code
-CLI as the only real provider.
-See [docs/ROADMAP.md](docs/ROADMAP.md) and the known limitations in
-[docs/DECISIONS.md](docs/DECISIONS.md#known-limitations).
+The latest release is `0.7.0`, tested on Linux, macOS and Windows. Changes since then are
+listed under *Unreleased* in the [changelog](CHANGELOG.md). Claude Code CLI is the only
+real provider so far. See the [roadmap](docs/ROADMAP.md) and the
+[known limitations](docs/DECISIONS.md#known-limitations).
 
 ## License
 

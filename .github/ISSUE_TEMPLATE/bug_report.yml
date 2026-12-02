@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in CREW does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Commands, and the relevant part of `.crew/config.yaml`. Remove secrets.
+      render: shell
+  - type: textarea
+    id: report
+    attributes:
+      label: Run evidence
+      description: Output of `crew status <run-id>` or the failing part of `crew report <run-id>`.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "`crew --version`, `claude --version`, OS and Python version"
+    validations:
+      required: true
