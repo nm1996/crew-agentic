@@ -24,6 +24,15 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
 
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --dev --locked
+      # Not in the lockfile: type checking needs no pinned runtime dependency.
+      - run: uv run --with mypy --with types-PyYAML --with types-psutil mypy
+
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
@@ -62,11 +71,12 @@ jobs:
   # matrix does, this name does not.
   ci-ok:
     if: always()
-    needs: [lint, test]
+    needs: [lint, typecheck, test]
     runs-on: ubuntu-latest
     steps:
       - name: All CI jobs passed
         run: |
-          echo "lint: ${{ needs.lint.result }}, test: ${{ needs.test.result }}"
+          echo "lint: ${{ needs.lint.result }}, typecheck: ${{ needs.typecheck.result }}, test: ${{ needs.test.result }}"
           test "${{ needs.lint.result }}" = success
+          test "${{ needs.typecheck.result }}" = success
           test "${{ needs.test.result }}" = success
