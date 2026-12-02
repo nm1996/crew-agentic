@@ -56,7 +56,7 @@ offline demo does not need Claude.
 
 ```bash
 # Install the CLI (latest release, or `uv tool install .` from a clone)
-uv tool install https://github.com/nm1996/crew-agentic/releases/download/v0.8.0/crew_cli-0.8.0-py3-none-any.whl
+uv tool install https://github.com/nm1996/crew-agentic/releases/download/v0.9.0/crew_agentic-0.9.0-py3-none-any.whl
 
 # In the repository you want to work on
 cd ~/code/my-project
@@ -150,7 +150,7 @@ repository follow [CLAUDE.md](CLAUDE.md).
 
 ## Status
 
-The latest release is `0.8.0`, tested on Linux, macOS and Windows; see the
+The latest release is `0.9.0`, tested on Linux, macOS and Windows; see the
 [changelog](CHANGELOG.md). Claude Code CLI is the only real provider so far. See the [roadmap](docs/ROADMAP.md) and the
 [known limitations](docs/DECISIONS.md#known-limitations).
 

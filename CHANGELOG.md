@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-02
+
 ### Changed
 - The Python distribution is renamed from `crew-cli` (taken on PyPI by another project)
   to `crew-agentic`. The command is still `crew`. To switch an existing install:
@@ -16,6 +18,8 @@ All notable changes to this project are documented here. The format follows
   approval gate in the same command. Enter means later; nothing is approved by default.
 - The release workflow can publish to PyPI with trusted publishing; it is off until the
   repository variable `PUBLISH_TO_PYPI` is `true`.
+- `scripts/measure-reference.sh` re-runs the measured Spring Boot reference example with
+  the current defaults and prints the cost table.
 
 ## [0.8.0] - 2026-12-02
 
