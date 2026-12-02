@@ -121,8 +121,8 @@ class ImplementationStage(StageHost):
                     if not finished.cancelled() and (exc := finished.exception()):
                         raise exc
         finally:
-            for t in running.values():
-                t.cancel()
+            for job in running.values():
+                job.cancel()
             if running:
                 await asyncio.gather(*running.values(), return_exceptions=True)
             await stop_task(broker)
