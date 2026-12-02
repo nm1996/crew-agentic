@@ -19,7 +19,8 @@ uv run crew --help                 # run the CLI from source
 uv run pytest                      # full offline suite (~20 s)
 uv run pytest tests/unit -q        # fast subset
 uv run ruff check . && uv run ruff format --check .
-make check                         # lint + format check + tests
+uv run --with mypy --with types-PyYAML --with types-psutil mypy   # type check, as in CI
+make check                         # lint + format check + type check + tests
 ```
 
 Real Claude Code smoke tests (cost a few cents, need a logged-in `claude`):

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import sys
 import threading
+import time
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
@@ -36,6 +37,7 @@ from crew.application.project import (
 from crew.domain.enums import GATE_STATES, TERMINAL_STATES, RunState
 from crew.domain.errors import CrewError, NotFoundError
 from crew.integrations import factory as integration_factory
+from crew.orchestrator.support import ACTIVITY_LOG
 from crew.persistence.models import Run
 from crew.system.processes import install_termination_handlers
 
@@ -88,9 +90,14 @@ def handle_errors[F: Callable[..., Any]](fn: F) -> F:
 
 
 def _notify(message: str) -> None:
-    style = (
-        "yellow" if message.startswith("[warning]") else "cyan" if message.startswith("→") else ""
-    )
+    if message.startswith("[warning]"):
+        style = "yellow"
+    elif message.startswith("→"):
+        style = "cyan"
+    elif message.startswith("  · "):  # agent activity
+        style = "dim"
+    else:
+        style = ""
     console.print(message, style=style, markup=False, highlight=False)
 
 
@@ -473,6 +480,7 @@ def cleanup(
         else [run_id]
     )
     for rid in runs:
+        assert rid is not None  # guaranteed by the either/or check above
         report = orch.cleanup(rid, branches=branches)
         console.print(
             f"[bold]{rid}[/]: removed {len(report.removed_worktrees)} worktree(s), "
@@ -632,11 +640,54 @@ def show(
     ex = Table(title="Agent executions", show_header=True, header_style="bold")
     for col in ("Id", "Role", "Status", "Cost $", "Error"):
         ex.add_column(col)
-    for e in executions:
-        ex.add_row(e.id, e.role, e.status, f"{e.cost_usd or 0:.4f}", (e.error or "")[:80])
+    for x in executions:
+        ex.add_row(x.id, x.role, x.status, f"{x.cost_usd or 0:.4f}", (x.error or "")[:80])
     console.print(ex)
     for a in artifacts:
         console.print(f"  artifact {a.name}: {a.path}")
+
+
+LOGS_POLL_SECONDS = 1.0
+
+
+@app.command()
+@handle_errors
+def logs(
+    run_id: RunIdArg,
+    follow: Annotated[
+        bool, typer.Option("--follow", "-f", help="Keep printing new activity while the run works.")
+    ] = False,
+) -> None:
+    """Show what a run's agents did: one line per tool call (file read or edited, command run)."""
+    project = open_project()
+    project.store.get_run(run_id)  # unknown ids fail here
+    path = project.paths.run_dir(run_id) / ACTIVITY_LOG
+    position, pending, shown = 0, b"", False
+    try:
+        while True:
+            if path.is_file():
+                with path.open("rb") as fh:
+                    fh.seek(position)
+                    data = fh.read()
+                position += len(data)
+                *lines, pending = (pending + data).split(b"\n")
+                for line in lines:
+                    text = line.decode("utf-8", errors="replace")
+                    console.print(text, markup=False, highlight=False)
+                    shown = True
+            if not follow:
+                break
+            state = project.store.get_run(run_id).state
+            if state in TERMINAL_STATES or state in GATE_STATES:
+                if not path.is_file() or path.stat().st_size == position:
+                    console.print(f"[dim]Run is {state}.[/]")
+                    break
+                continue  # print what was written just before the run stopped
+            time.sleep(LOGS_POLL_SECONDS)
+    except KeyboardInterrupt:
+        return
+    if not shown and not follow:
+        console.print("[dim]No agent activity recorded for this run.[/]")
 
 
 @app.command()

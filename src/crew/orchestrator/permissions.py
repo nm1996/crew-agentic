@@ -11,30 +11,19 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from crew.agents.runtime import AgentRuntime
-from crew.config.schema import CrewConfig
 from crew.domain.enums import (
     ApprovalDecision,
     ApprovalKind,
 )
+from crew.orchestrator.host import StageHost
 from crew.orchestrator.support import (
     PERMISSION_POLL_SECONDS,
-    Notify,
-    Project,
     atomic_write,
     read_json_list,
 )
-from crew.persistence.store import Store
 
 
-class PermissionBroker:
-    # Provided by Orchestrator (engine.py).
-    p: Project
-    store: Store
-    config: CrewConfig
-    runtime: AgentRuntime
-    notify: Notify
-
+class PermissionBroker(StageHost):
     def _permission_dir(self, run_id: str) -> Path:
         return self.p.paths.run_dir(run_id) / "permissions"
 
@@ -87,7 +76,12 @@ class PermissionBroker:
                 answer = ask(request)
             except Exception:  # a broken prompt must not crash the run
                 answer = "deny"
-            loop.call_soon_threadsafe(lambda: future.done() or future.set_result(answer))
+
+            def deliver() -> None:
+                if not future.done():
+                    future.set_result(answer)
+
+            loop.call_soon_threadsafe(deliver)
 
         # A daemon thread, so an unanswered prompt never blocks CREW from exiting.
         threading.Thread(target=worker, daemon=True).start()

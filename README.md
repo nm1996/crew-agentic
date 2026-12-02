@@ -139,6 +139,7 @@ uses plan limits instead. Spending can be capped per run with
 uv sync --dev
 uv run pytest              # offline: no Claude credentials or network needed
 uv run ruff check . && uv run ruff format --check .
+uv run --with mypy --with types-PyYAML --with types-psutil mypy
 ```
 
 Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Agents working on this

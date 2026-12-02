@@ -36,6 +36,9 @@ LINKED_DOCS_MAX_CHARS = 30_000
 # How often running stages check for a developer cancellation request.
 CANCEL_POLL_SECONDS = 0.5
 
+# Per-run file with one line per agent tool call; read by `crew logs`.
+ACTIVITY_LOG = "activity.log"
+
 
 # The run whose work is in progress; lets the git recorder attribute commands.
 CURRENT_RUN: ContextVar[str | None] = ContextVar("crew_current_run", default=None)

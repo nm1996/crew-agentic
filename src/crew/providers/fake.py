@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from crew.domain.enums import Role
-from crew.providers.base import AgentRequest, AgentResult, ProcessStarted
+from crew.providers.base import AgentRequest, AgentResult, ProcessStarted, Progress
 
 Handler = Callable[[AgentRequest], dict[str, Any] | Awaitable[dict[str, Any]]]
 
@@ -110,16 +110,18 @@ class FakeProvider:
         *,
         timeout_seconds: int,
         on_process_start: ProcessStarted | None = None,
+        on_progress: Progress | None = None,
     ) -> AgentResult:
         self.calls.append(request)
+        if on_progress:
+            on_progress(f"fake {request.role.value} working")
         self.active += 1
         self.max_active[request.role] = max(self.max_active.get(request.role, 0), self.active)
         try:
             if self.delay_seconds:
                 await asyncio.sleep(self.delay_seconds)
             result = self.handlers[request.role](request)
-            if asyncio.iscoroutine(result):
-                result = await result
-            return AgentResult(output=result, raw_text="(fake)", cost_usd=self.cost_per_call)
+            output = await result if isinstance(result, Awaitable) else result
+            return AgentResult(output=output, raw_text="(fake)", cost_usd=self.cost_per_call)
         finally:
             self.active -= 1

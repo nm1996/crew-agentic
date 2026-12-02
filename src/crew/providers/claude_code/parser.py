@@ -94,9 +94,60 @@ def extract_json_object(text: str) -> dict[str, Any]:
     raise ProviderError("agent response does not contain a JSON object", kind="malformed_output")
 
 
+_PATH_TOOLS = {"Read": "file_path", "Edit": "file_path", "Write": "file_path"}
+_PATTERN_TOOLS = {"Glob": "pattern", "Grep": "pattern"}
+_SHELL_TOOLS = {"Bash", "PowerShell"}
+PROGRESS_MAX_CHARS = 160
+
+
+def _short_path(value: str, cwd: str) -> str:
+    prefix = cwd.rstrip("/\\") + "/"
+    return value[len(prefix) :] if cwd and value.replace("\\", "/").startswith(prefix) else value
+
+
+def describe_event(event: Any, cwd: str = "") -> str | None:
+    """One line for a ``stream-json`` event worth showing, or ``None``.
+
+    Shows tool calls (with the file, pattern or command) and API retries. Everything
+    else (thinking, text, tool results) is skipped; unknown shapes never raise.
+    """
+    if not isinstance(event, dict):
+        return None
+    kind = event.get("type")
+    if kind == "system" and event.get("subtype") == "api_retry":
+        return f"API retry {event.get('attempt')}/{event.get('max_retries')} ({event.get('error')})"
+    if kind != "assistant":
+        return None
+    message = event.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, list):
+        return None
+    calls = []
+    for block in content:
+        if not isinstance(block, dict) or block.get("type") != "tool_use":
+            continue
+        name = str(block.get("name", "tool"))
+        raw_args = block.get("input")
+        args = raw_args if isinstance(raw_args, dict) else {}
+        if name in _PATH_TOOLS:
+            detail = _short_path(str(args.get(_PATH_TOOLS[name], "")), cwd)
+        elif name in _PATTERN_TOOLS:
+            detail = str(args.get(_PATTERN_TOOLS[name], ""))
+        elif name in _SHELL_TOOLS:
+            detail = " ".join(str(args.get("command", "")).split())
+        else:
+            detail = ""
+        calls.append(f"{name} {detail}".strip())
+    if not calls:
+        return None
+    line = "; ".join(calls)
+    return line if len(line) <= PROGRESS_MAX_CHARS else line[: PROGRESS_MAX_CHARS - 1] + "…"
+
+
 def parse_cli_output(stdout: str) -> ParsedResult:
     envelope = _load_envelope(stdout)
-    result_text = envelope.get("result") if isinstance(envelope.get("result"), str) else ""
+    raw_result = envelope.get("result")
+    result_text = raw_result if isinstance(raw_result, str) else ""
     if envelope.get("is_error") or envelope.get("subtype") not in (None, "success"):
         detail = result_text or envelope.get("subtype") or "unknown error"
         if is_usage_limit(detail):
@@ -118,7 +169,9 @@ def parse_cli_output(stdout: str) -> ParsedResult:
     cost = envelope.get("total_cost_usd")
     turns = envelope.get("num_turns")
     session = envelope.get("session_id")
-    raw_usage = envelope.get("usage") if isinstance(envelope.get("usage"), dict) else {}
+    raw_usage = envelope.get("usage")
+    if not isinstance(raw_usage, dict):
+        raw_usage = {}
     usage = {k: int(raw_usage[k]) for k in USAGE_FIELDS if isinstance(raw_usage.get(k), int)}
     model_usage = envelope.get("modelUsage")
     models = sorted(model_usage) if isinstance(model_usage, dict) else []
