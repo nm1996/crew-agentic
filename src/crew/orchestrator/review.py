@@ -49,11 +49,34 @@ class ReviewStage(StageHost):
                 latest[c.argv_json] = c
         return list(latest.values())
 
+    def _failed_commands(self, run: Run) -> list:
+        return [c for c in self._cycle_commands(run) if c.exit_code != 0 or c.timed_out]
+
     def _snapshot(self, run: Run, purpose: str) -> Any:
         tip = self.p.git.rev_parse(self.p.workspace.integration_branch(run.id))
         return self.p.workspace.ensure_snapshot_worktree(run.id, purpose, tip)
 
     def _review(self, run: Run) -> None:
+        failed = self._failed_commands(run)
+        if failed:
+            shown = ", ".join(" ".join(JsonMixin.loads(c.argv_json)) for c in failed)
+            if run.correction_cycle < self.config.execution.max_correction_cycles:
+                # A red build is a blocking defect that needs no model to find: fix it
+                # first, and review once the change is green (D28).
+                self.store.add_event(run.id, "verification_failed", shown)
+                self.notify(f"Verification failed ({shown}); starting a correction cycle")
+                self._transition(
+                    run.id,
+                    RunState.CHANGES_REQUESTED,
+                    f"{len(failed)} verification command(s) failed",
+                )
+                return
+            msg = (
+                f"correction cycle limit ({self.config.execution.max_correction_cycles}) reached "
+                f"with failing verification: {shown}; developer decision required"
+            )
+            self.store.add_event(run.id, "correction_limit_reached", msg)
+            self.notify(f"[warning] {msg}")
         self.notify("Reviewer is inspecting the integrated diff…")
         previous = (
             self.store.latest_output(run.id, Role.REVIEWER, cycle=run.correction_cycle - 1)
@@ -93,17 +116,31 @@ class ReviewStage(StageHost):
     def _request_changes(self, run: Run) -> None:
         review = self.store.latest_output(run.id, Role.REVIEWER, cycle=run.correction_cycle) or {}
         blocking = [f for f in review.get("findings", []) if f.get("blocking")]
+        failed = self._failed_commands(run)
         cycle = run.correction_cycle + 1
+        if failed:
+            title = f"Make the failing verification commands pass (cycle {cycle})"
+            description = payloads.failed_verification_description(failed)
+            if blocking:
+                description += "\n" + payloads.correction_description(blocking)
+            rationale = "Verification commands failed after integration"
+        else:
+            title = f"Address blocking review findings (cycle {cycle})"
+            description = payloads.correction_description(blocking)
+            rationale = "Reviewer reported blocking findings"
+        acceptance = [f"`{' '.join(JsonMixin.loads(c.argv_json))}` exits 0" for c in failed] + [
+            f"Resolved: {f['title']}" for f in blocking
+        ]
         task = Task(
             key=f"{RESERVED_PREFIX}fix-{cycle}",
             kind=TaskKind.CORRECTION,
             cycle=cycle,
             seq=0,
-            title=f"Address blocking review findings (cycle {cycle})",
-            description=payloads.correction_description(blocking),
-            rationale="Reviewer reported blocking findings",
+            title=title,
+            description=description,
+            rationale=rationale,
             dependencies_json="[]",
-            acceptance_json=JsonMixin.dumps([f"Resolved: {f['title']}" for f in blocking]),
+            acceptance_json=JsonMixin.dumps(acceptance),
             expected_files_json=JsonMixin.dumps(
                 sorted({f["file"] for f in blocking if f.get("file")})
             ),
@@ -112,7 +149,8 @@ class ReviewStage(StageHost):
         self._transition(
             run.id,
             RunState.IMPLEMENTING,
-            f"correction cycle {cycle} with {len(blocking)} finding(s)",
+            f"correction cycle {cycle}: {len(failed)} failed command(s), "
+            f"{len(blocking)} finding(s)",
             new_tasks=[task],
             correction_cycle=cycle,
         )

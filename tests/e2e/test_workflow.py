@@ -248,6 +248,47 @@ def test_correction_cycles_are_bounded(make_orch, configure_project):
     assert "Unresolved blocking findings" in report
 
 
+# Passes only once the first correction task has run.
+NEEDS_FIX = [
+    sys.executable,
+    "-c",
+    "import os, sys; print('checking'); "
+    "sys.exit(0 if os.path.exists('crew_fake/crew-fix-1.md') else 3)",
+]
+
+
+def test_failing_verification_starts_a_correction_without_a_review(
+    make_orch, configure_project, fake
+):
+    orch = make_orch(configure_project(execution={"verification_commands": [NEEDS_FIX]}), fake)
+    run = orch.approve_plan(orch.start_run("x").id)
+    assert run.state == RunState.AWAITING_FINAL_APPROVAL, run.failure_reason
+    assert run.correction_cycle == 1
+    fix = orch.store.get_task(run.id, "crew-fix-1")
+    assert fix.status == TaskStatus.COMPLETED and fix.integrated
+    assert "exits 0" in fix.acceptance_criteria[0]
+    fix_prompt = next(c.prompt for c in fake.calls if c.task_key == "crew-fix-1")
+    assert "exit 3" in fix_prompt and "checking" in fix_prompt
+    # The red cycle skipped the Reviewer; the green one was reviewed once.
+    reviewers = [c for c in fake.calls if c.role is Role.REVIEWER]
+    assert len(reviewers) == 1 and "exit 0" in reviewers[0].prompt
+    assert "verification_failed" in [e.type for e in orch.store.events(run.id)]
+
+
+def test_failing_verification_at_the_cycle_limit_goes_to_review(make_orch, configure_project, fake):
+    always_red = [sys.executable, "-c", "raise SystemExit(1)"]
+    project = configure_project(
+        execution={"verification_commands": [always_red], "max_correction_cycles": 1}
+    )
+    orch = make_orch(project, fake)
+    run = orch.approve_plan(orch.start_run("x").id)
+    assert run.state == RunState.AWAITING_FINAL_APPROVAL, run.failure_reason
+    assert run.correction_cycle == 1
+    assert len([c for c in fake.calls if c.role is Role.REVIEWER]) == 1
+    assert any(c.role is Role.EVALUATOR for c in fake.calls)
+    assert "correction_limit_reached" in [e.type for e in orch.store.events(run.id)]
+
+
 def test_evaluator_receives_request_plan_diff_and_labelled_claims(make_orch, fake):
     orch = make_orch()
     orch.approve_plan(orch.start_run("Add the frobnicator").id)

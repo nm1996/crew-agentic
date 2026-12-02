@@ -59,7 +59,7 @@ Flags verified against `claude --help` (CLI 2.1.319):
 
 | Concern | Flags |
 |---|---|
-| Non-interactive structured output | `-p --output-format json --json-schema <schema>` (prompt on stdin) |
+| Non-interactive structured output | `-p --output-format stream-json --verbose --json-schema <schema>` (prompt on stdin; D29) |
 | No escalation mid-run | `--permission-prompts none` |
 | Read-only roles | `--tools Read,Glob,Grep --allowedTools Read,Glob,Grep --permission-mode dontAsk` |
 | Implementer | adds `Edit,Write` and `--permission-mode acceptEdits`; `Bash`/`PowerShell` only with configured scoped rules |
@@ -392,6 +392,46 @@ Three causes in the defaults, not in the workflow:
   is read from the cache by later executions within the cache lifetime.
 
 Gates, permissions and the workflow are unchanged.
+
+## D28. A red build is fixed before it is reviewed
+
+Failing verification commands used to change nothing: the run went on to the Reviewer,
+and only a finding the Reviewer chose to mark blocking started a correction. A cheaper
+or hurried Reviewer could let a red build through to the Evaluator and the developer,
+and every review of a red build was spent on code that had to change anyway.
+
+- After integration, if any verification command of the current cycle failed or timed
+  out and correction cycles remain, `REVIEWING` records `verification_failed` and moves
+  to `CHANGES_REQUESTED` without invoking the Reviewer (no state-machine change, like
+  the evaluation skip in D26). The correction task contains each failing command with
+  the last 6 kB of its output; its acceptance criteria are "`<command>` exits 0".
+- The task text tells the Implementer not to weaken tests and, when a failure is
+  unrelated to the run (it fails on the base commit too), to report it instead of
+  changing unrelated code. CREW does not run the commands on the base commit to tell
+  the two apart: that would double verification time on every run. The cost of an
+  already-red base is bounded by `max_correction_cycles`.
+- At the limit with failing commands, the Reviewer and Evaluator run as before and
+  `correction_limit_reached` is recorded, so the evaluation skip never applies.
+- The Reviewer prompt now states that a failing CREW verification command is blocking.
+
+## D29. Live agent activity
+
+A run took 10–15 minutes with no sign of what the agents were doing (M10.2).
+
+- The adapter uses `--output-format stream-json --verbose` (verified against CLI 2.1.334:
+  one JSON event per line; the last is the same `result` object `--output-format json`
+  prints, so the parser is unchanged). Lines are split by hand; a single line longer
+  than the capture limit (a tool result with a whole file) is dropped instead of failing
+  the execution.
+- Each tool call becomes one line (`Edit src/app.py`, `Bash uv run pytest`) and API
+  retries are shown too; thinking, text and tool results are not. Lines are redacted in
+  the adapter before they leave it.
+- The orchestrator prints them as dim notifications and appends them to
+  `.crew/runs/<id>/activity.log`, which `crew logs <id> [-f]` reads. The log is best
+  effort: a write error never fails the agent. It is not in the database because it is
+  progress, not evidence; executions, costs and outputs are recorded as before.
+- The Agent SDK provider (M10.1) would make the same events available natively; this
+  needs no new dependency.
 
 ## Releases
 

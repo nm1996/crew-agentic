@@ -28,6 +28,9 @@ from crew.security.redaction import redact, redact_data
 
 M = TypeVar("M", bound=BaseModel)
 
+# (run id, role, task key, one-line description of what the agent is doing)
+AgentProgress = Callable[[str, Role, str | None, str], None]
+
 # Below this, a Claude execution cannot do useful work; treat the budget as spent.
 MIN_EXECUTION_BUDGET_USD = 0.01
 
@@ -75,11 +78,13 @@ class AgentRuntime:
         provider: AgentProvider,
         config: CrewConfig,
         permission_dir: Callable[[str], Path] | None = None,
+        progress: AgentProgress | None = None,
     ) -> None:
         self.store = store
         self.provider = provider
         self.config = config
         self._permission_dir = permission_dir
+        self._progress = progress
 
     def execution_budget(self, run_id: str, role: Role) -> float | None:
         """Spending cap for the next execution, or ``None`` when unlimited.
@@ -151,6 +156,11 @@ class AgentRuntime:
                 timeout_seconds=self.config.provider.claude_code.timeout_seconds,
                 on_process_start=lambda pid, started: self.store.set_execution_pid(
                     execution_id, pid, started
+                ),
+                on_progress=(
+                    (lambda text: progress(run_id, role, request.task_key, text))
+                    if (progress := self._progress)
+                    else None
                 ),
             )
         except asyncio.CancelledError:

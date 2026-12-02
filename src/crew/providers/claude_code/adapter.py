@@ -5,7 +5,7 @@ Invocation (flags verified against ``claude --help`` of CLI 2.1.x):
     claude -p --restricted --strict-mcp-config
            --permission-prompts none --permission-mode <dontAsk|acceptEdits>
            --no-session-persistence --exclude-dynamic-system-prompt-sections
-           --output-format json
+           --output-format stream-json --verbose
            --tools <list> --allowedTools <list> [--disallowedTools <list>]
            [--model M] [--max-budget-usd N]
            --json-schema <schema> --append-system-prompt <role instructions>
@@ -37,8 +37,8 @@ from pathlib import Path
 from crew.config.schema import ClaudeCodeSettings, role_settings
 from crew.domain.enums import Role
 from crew.domain.errors import ProviderError
-from crew.providers.base import AgentRequest, AgentResult, ProcessStarted
-from crew.providers.claude_code.parser import is_usage_limit, parse_cli_output
+from crew.providers.base import AgentRequest, AgentResult, ProcessStarted, Progress
+from crew.providers.claude_code.parser import describe_event, is_usage_limit, parse_cli_output
 from crew.security.redaction import redact
 from crew.system.processes import (
     process_started_at,
@@ -94,8 +94,12 @@ def build_argv(
         # each system prompt unique and nothing was reused from the prompt cache. Moved
         # into the first user message, the shared prefix is cached across executions.
         "--exclude-dynamic-system-prompt-sections",
+        # One JSON event per line: tool calls are reported while the agent works, and
+        # the last line is the same result object `--output-format json` prints.
+        # The CLI requires --verbose for stream-json in print mode.
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
     ]
     # List options are joined into one value each and followed by another option,
     # so they cannot swallow other arguments.
@@ -173,6 +177,55 @@ def _child_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.startswith(drop_prefixes)}
 
 
+STREAM_CHUNK_BYTES = 64 * 1024
+
+
+async def _read_events(
+    stream: asyncio.StreamReader, cwd: str, on_progress: Progress | None
+) -> tuple[str, str]:
+    """Read ``stream-json`` lines; return (result line, all output kept for errors).
+
+    Lines are split by hand so that one huge event (a tool result with a whole
+    file) can be skipped instead of overflowing a ``readline`` limit.
+    """
+    result_line = ""
+    kept: list[str] = []
+    kept_bytes = 0
+    buffer = b""
+    overflow = False
+
+    def handle(raw: bytes) -> None:
+        nonlocal result_line, kept_bytes
+        line = raw.decode("utf-8", errors="replace").strip()
+        if not line:
+            return
+        if kept_bytes < MAX_CAPTURE_BYTES:
+            kept.append(line)
+            kept_bytes += len(raw)
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            return
+        if isinstance(event, dict) and event.get("type") == "result":
+            result_line = line
+        elif on_progress and (text := describe_event(event, cwd)):
+            on_progress(redact(text))
+
+    while chunk := await stream.read(STREAM_CHUNK_BYTES):
+        buffer += chunk
+        *lines, buffer = buffer.split(b"\n")
+        for raw in lines:
+            if overflow:  # tail of a line that was too long: drop it
+                overflow = False
+                continue
+            handle(raw)
+        if len(buffer) > MAX_CAPTURE_BYTES:
+            buffer, overflow = b"", True
+    if buffer and not overflow:
+        handle(buffer)
+    return result_line, "\n".join(kept)
+
+
 class ClaudeCodeProvider:
     name = "claude_code"
 
@@ -207,6 +260,7 @@ class ClaudeCodeProvider:
         *,
         timeout_seconds: int,
         on_process_start: ProcessStarted | None = None,
+        on_progress: Progress | None = None,
     ) -> AgentResult:
         argv = build_argv(self.settings, request, self.resolve_command())
         started = time.monotonic()
@@ -223,9 +277,31 @@ class ClaudeCodeProvider:
         track_child(proc.pid)
         if on_process_start:
             on_process_start(proc.pid, process_started_at(proc.pid))
+        assert proc.stdin and proc.stdout and proc.stderr  # all three are pipes
+
+        async def talk() -> tuple[str, str, bytes]:
+            async def feed() -> None:
+                assert proc.stdin
+                try:
+                    proc.stdin.write(request.prompt.encode("utf-8"))
+                    await proc.stdin.drain()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass  # the CLI exited early; its exit code and stderr explain why
+                finally:
+                    proc.stdin.close()
+
+            assert proc.stdout and proc.stderr
+            _, (result, everything), err = await asyncio.gather(
+                feed(),
+                _read_events(proc.stdout, str(request.cwd), on_progress),
+                proc.stderr.read(),
+            )
+            await proc.wait()
+            return result, everything, err
+
         try:
-            stdout, stderr = await asyncio.wait_for(
-                proc.communicate(request.prompt.encode("utf-8")), timeout=timeout_seconds
+            result_line, everything, stderr = await asyncio.wait_for(
+                talk(), timeout=timeout_seconds
             )
         except TimeoutError:
             stopped = await terminate_tree(proc)
@@ -239,7 +315,7 @@ class ClaudeCodeProvider:
             raise
         await terminate_tree(proc)  # leftover tool subprocesses must not outlive the agent
 
-        out_text = stdout[:MAX_CAPTURE_BYTES].decode("utf-8", errors="replace")
+        out_text = result_line or everything
         err_text = redact(stderr[-4000:].decode("utf-8", errors="replace")).strip()
         if proc.returncode != 0 and not out_text.strip():
             if is_usage_limit(err_text):

@@ -118,11 +118,11 @@ integration tests, 25/25 independent API checks. Findings that feed back into CR
 
 ## M10 — Candidates
 
-Ordered by value; none started.
+Ordered by value.
 
 1. **Claude Agent SDK provider** behind `AgentProvider`, with programmatic `can_use_tool`
    permission decisions and streaming progress.
-2. **Observability:** `stream-json` tool-use events per execution, `crew logs -f`.
+2. **Observability:** `stream-json` tool-use events per execution, `crew logs -f` — done (D29).
 3. **Interactive approvals** (`crew run --interactive`), later a TUI.
 4. **PyPI release** with trusted publishing on tags.
 

@@ -24,10 +24,15 @@ Approval requires a clean working tree. CREW then, in the foreground:
    integration branch (`git merge --no-ff`), stopping safely on conflicts;
 4. runs your `execution.verification_commands` in the integration worktree and records
    the results as evidence;
-5. asks the Reviewer for structured findings; blocking findings create a correction task
-   (bounded by `execution.max_correction_cycles`);
+5. if a verification command failed, creates a correction task with its output first;
+   once green, asks the Reviewer for structured findings, and blocking findings create a
+   correction task (both bounded by `execution.max_correction_cycles`);
 6. asks the External Evaluator to assess the result against the original request;
 7. stops at `AWAITING_FINAL_APPROVAL`.
+
+While agents work, each tool call they make (a file read or edited, a command run) is
+printed as a dim line. `crew logs <id> -f` follows the same activity from another
+terminal.
 
 ```bash
 crew report <id>                       # final-report.md: tasks, commits, tests, findings, evaluation
@@ -99,6 +104,7 @@ specifications with `--doc` or `--file`.
 | `crew stop <id>` | Cancel: immediately if no process is driving the run, otherwise cooperatively. |
 | `crew cleanup <id>\|--all [--branches]` | Remove finished runs' clean worktrees; `--branches` also deletes merged CREW branches. |
 | `crew report <id> [--path]` | Regenerate and display `final-report.md`. |
+| `crew logs <id> [-f]` | What the agents did, one line per tool call; `-f` follows until the run stops or reaches a gate. |
 
 ### Exit codes
 

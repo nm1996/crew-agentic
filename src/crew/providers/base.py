@@ -52,6 +52,8 @@ class AgentResult:
 
 # Called with (pid, process creation time) right after the provider process starts.
 ProcessStarted = Callable[[int, float | None], None]
+# Called with a one-line description of what the agent is doing (a tool call, a retry).
+Progress = Callable[[str], None]
 
 
 class AgentProvider(Protocol):
@@ -63,6 +65,7 @@ class AgentProvider(Protocol):
         *,
         timeout_seconds: int,
         on_process_start: ProcessStarted | None = None,
+        on_progress: Progress | None = None,
     ) -> AgentResult:
         """Run one agent turn. Raise :class:`crew.domain.errors.ProviderError` on failure."""
         ...

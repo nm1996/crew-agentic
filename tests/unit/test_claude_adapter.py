@@ -22,7 +22,11 @@ from crew.providers.claude_code.adapter import (
     build_argv,
     resolve_cli_command,
 )
-from crew.providers.claude_code.parser import extract_json_object, parse_cli_output
+from crew.providers.claude_code.parser import (
+    describe_event,
+    extract_json_object,
+    parse_cli_output,
+)
 
 CONFIG = parse_config(
     {
@@ -178,6 +182,84 @@ async def test_execute_nonzero_exit_without_output(tmp_path, monkeypatch):
     with pytest.raises(ProviderError, match="auth required") as info:
         await provider.execute(make_request(Role.DIRECTOR, tmp_path), timeout_seconds=10)
     assert info.value.kind == "process_error"
+
+
+def test_output_is_streamed(tmp_path):
+    argv = build_argv(CONFIG.provider.claude_code, make_request(Role.DIRECTOR, tmp_path), "claude")
+    assert _value(argv, "--output-format") == "stream-json"
+    assert "--verbose" in argv  # required by the CLI for stream-json in print mode
+
+
+def _tool_use(name: str, **args: str) -> dict:
+    content = [{"type": "tool_use", "name": name, "input": args}]
+    return {"type": "assistant", "message": {"content": content}}
+
+
+def test_describe_event_summarises_tool_calls():
+    cwd = "/work/tree"
+    edit = _tool_use("Edit", file_path="/work/tree/src/a.py")
+    assert describe_event(edit, cwd) == "Edit src/a.py"
+    assert describe_event(_tool_use("Grep", pattern="def main"), cwd) == "Grep def main"
+    assert describe_event(_tool_use("Bash", command="uv run\n  pytest -q"), cwd) == (
+        "Bash uv run pytest -q"
+    )
+    retry = {
+        "type": "system",
+        "subtype": "api_retry",
+        "attempt": 2,
+        "max_retries": 15,
+        "error": "overloaded",
+    }
+    assert describe_event(retry) == "API retry 2/15 (overloaded)"
+    long = describe_event(_tool_use("Bash", command="x" * 500))
+    assert long is not None and len(long) <= 160
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "hi"}]}},
+        {"type": "user", "message": {"content": []}},
+        {"type": "assistant", "message": "not a dict"},
+        ["not", "an", "object"],
+        {"type": "result"},
+    ],
+)
+def test_describe_event_skips_everything_else(event):
+    assert describe_event(event) is None
+
+
+STREAMING_CLI = """
+import json, sys
+sys.stdin.read()
+def emit(event):
+    print(json.dumps(event), flush=True)
+emit({"type": "system", "subtype": "init"})
+emit({"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "name": "Read", "input": {"file_path": "README.md"}}]}})
+emit({"type": "user", "message": {"content": [{"type": "tool_result", "content": "x" * N}]}})
+SECRET = "sk-ant-" + "abc123def456ghi789"
+emit({"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "name": "Bash", "input": {"command": "pytest --token=" + SECRET}}]}})
+sys.stdout.write(json.dumps({"type": "result", "subtype": "success", "result": "",
+    "structured_output": {"ok": True}, "total_cost_usd": 0.5}))
+"""
+
+
+@pytest.mark.parametrize("tool_result_chars", [10, 300_000])
+async def test_execute_reports_progress_and_parses_the_result_line(
+    tmp_path, monkeypatch, tool_result_chars
+):
+    # A small capture limit makes the second case exercise the over-long line path.
+    monkeypatch.setattr("crew.providers.claude_code.adapter.MAX_CAPTURE_BYTES", 100_000)
+    provider = _stub_provider(tmp_path, f"N = {tool_result_chars}\n" + STREAMING_CLI, monkeypatch)
+    seen: list[str] = []
+    result = await provider.execute(
+        make_request(Role.DIRECTOR, tmp_path), timeout_seconds=30, on_progress=seen.append
+    )
+    assert result.output == {"ok": True} and result.cost_usd == 0.5
+    assert seen[0] == "Read README.md"
+    assert seen[1].startswith("Bash pytest") and "abc123def456" not in seen[1]  # redacted
 
 
 def test_npm_cmd_shim_is_resolved_to_node(tmp_path, monkeypatch):
