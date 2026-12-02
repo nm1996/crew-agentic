@@ -11,5 +11,7 @@ estimate what a run of similar size will cost and which settings to tune.
 Amounts are API-list equivalents reported by Claude Code; with a subscription, runs use
 plan limits instead.
 
+To re-measure the reference run with the current version: `scripts/measure-reference.sh`.
+
 To add one: run it with usage tracking (CREW ≥ 0.4.0), copy the "Agent usage" table
 from `crew report <run-id>`, and verify the result outside CREW before writing it up.

@@ -433,6 +433,16 @@ A run took 10–15 minutes with no sign of what the agents were doing (M10.2).
 - The Agent SDK provider (M10.1) would make the same events available natively; this
   needs no new dependency.
 
+## D30. Agent SDK provider deferred
+
+M10.1 proposed a second provider on the Claude Agent SDK. Its two benefits were streaming
+progress and permission decisions in code instead of the MCP approval server. Streaming
+now comes from `stream-json` (D29), and the approval server works and is covered by an
+opt-in real-CLI test (D24). The SDK drives the same Claude Code CLI, so a second provider
+would add a dependency and a second code path to keep in step with the first, for one
+benefit. Revisit when the CLI adapter hits a limit the SDK removes, or when a provider
+that does not run Claude Code is needed.
+
 ## Releases
 
 Version tags `vX.Y.Z` trigger `.github/workflows/release.yml`: the tag must equal the

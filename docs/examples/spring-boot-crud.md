@@ -233,6 +233,10 @@ These are the kind of follow-ups a developer would file. CREW reports them; with
 
 ## Reproduce
 
+`scripts/measure-reference.sh [directory]` does all of the following with the current
+CREW defaults and prints the "Agent usage" table, ready to compare with the tables above.
+By hand:
+
 ```bash
 mkdir shop-crud && cd shop-crud && git init -b main
 printf '# Shop CRUD\n' > README.md && printf 'target/\n' > .gitignore

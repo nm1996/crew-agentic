@@ -121,7 +121,7 @@ integration tests, 25/25 independent API checks. Findings that feed back into CR
 Ordered by value.
 
 1. **Claude Agent SDK provider** behind `AgentProvider`, with programmatic `can_use_tool`
-   permission decisions and streaming progress.
+   permission decisions and streaming progress — deferred (D30).
 2. **Observability:** `stream-json` tool-use events per execution, `crew logs -f` — done (D29).
 3. **Interactive approvals** (`crew run --interactive`) — done; a TUI later.
 4. **PyPI release** with trusted publishing on tags — workflow ready, distribution renamed to `crew-agentic`; needs the PyPI side configured.
