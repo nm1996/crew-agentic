@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
   turns this off (D27).
 
 ### Changed
+- CI type-checks `src/` with mypy; `ci-ok` requires it.
 - New projects start with `profile: balanced`, `review_context: summary` and
   `skip_evaluation_max_lines: 150`. Existing configs are not changed (D27).
 - Claude Code is started with `--exclude-dynamic-system-prompt-sections`, so agents in

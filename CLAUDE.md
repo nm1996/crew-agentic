@@ -10,6 +10,7 @@ M0–M9 in `docs/ROADMAP.md` are implemented (MVP, hardening, sandboxing, cost c
 uv sync --dev
 uv run pytest                     # offline suite; must stay green
 uv run ruff check . && uv run ruff format --check .
+uv run --with mypy --with types-PyYAML --with types-psutil mypy   # type check, as in CI
 CREW_CLAUDE_SMOKE=1 uv run pytest -m claude -s   # opt-in, real Claude CLI
 ```
 
