@@ -12,6 +12,7 @@ import json
 import sys
 import threading
 import time
+import webbrowser
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
@@ -34,8 +35,9 @@ from crew.application.project import (
 from crew.application.project import (
     configure as configure_service,
 )
+from crew.dashboard.server import LOCAL_HOSTS, DashboardServer
 from crew.domain.enums import GATE_STATES, TERMINAL_STATES, RunState
-from crew.domain.errors import CrewError, NotFoundError
+from crew.domain.errors import ConfigError, CrewError, NotFoundError, PreconditionError
 from crew.integrations import factory as integration_factory
 from crew.orchestrator.support import ACTIVITY_LOG
 from crew.persistence.models import Run
@@ -190,7 +192,11 @@ def init(
         str | None, typer.Option(help="Project name (default: directory name).")
     ] = None,
     provider: Annotated[
-        str, typer.Option(help="Provider backend: claude_code or fake (offline demo).")
+        str,
+        typer.Option(
+            help="Provider for every role: claude_code, codex, gemini or fake (offline demo). "
+            "Mix providers per role later with provider.roles."
+        ),
     ] = "claude_code",
     detect: Annotated[
         bool,
@@ -200,8 +206,8 @@ def init(
     ] = True,
 ) -> None:
     """Initialise CREW in the current Git repository (never overwrites files)."""
-    if provider not in ("claude_code", "fake"):
-        raise CrewError("provider must be 'claude_code' or 'fake'")
+    if provider not in ("claude_code", "codex", "gemini", "fake"):
+        raise CrewError("provider must be 'claude_code', 'codex', 'gemini' or 'fake'")
     result = init_project(Path.cwd(), name=name, provider=provider, detect=detect)
     console.print(f"CREW project at [bold]{result.root}[/]")
     for item in result.created:
@@ -751,6 +757,42 @@ def logs(
         return
     if not shown and not follow:
         console.print("[dim]No agent activity recorded for this run.[/]")
+
+
+@app.command()
+@handle_errors
+def dashboard(
+    port: Annotated[int, typer.Option(help="Port to listen on (0 picks a free one).")] = 8765,
+    host: Annotated[
+        str, typer.Option(help="Loopback address to listen on: 127.0.0.1, ::1 or localhost.")
+    ] = "127.0.0.1",
+    open_browser: Annotated[
+        bool, typer.Option("--open/--no-open", help="Open the dashboard in your browser.")
+    ] = True,
+) -> None:
+    """Open a live, read-only web view of runs: stages, tasks, agents, cost and activity."""
+    if host not in LOCAL_HOSTS:
+        raise ConfigError(
+            f"The dashboard only listens on this machine, not on {host!r}.",
+            hint="Use 127.0.0.1, ::1 or localhost; forward the port over SSH to view it elsewhere.",
+        )
+    project = open_project()
+    try:
+        server = DashboardServer(host, port, project.store, project.paths)
+    except OSError as exc:
+        raise PreconditionError(
+            f"Cannot listen on {host}:{port}: {exc.strerror or exc}",
+            hint="Pick another port with --port, or --port 0 for a free one.",
+        ) from None
+    console.print(f"CREW dashboard: [bold]{server.url}[/]  [dim](read-only; Ctrl+C to stop)[/]")
+    if open_browser:
+        webbrowser.open(server.url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
 
 
 @app.command()

@@ -128,7 +128,8 @@ def check_project(cwd: Path) -> tuple[list[Check], CrewConfig | None]:
         config = load_config(paths)
     except CrewError as exc:
         return [Check("Configuration", Level.FAIL, exc.message, "Fix .crew/config.yaml.")], None
-    checks = [Check("Configuration", Level.OK, f"provider={config.provider.default}")]
+    roles = "".join(f", {role}={name}" for role, name in sorted(config.provider.roles.items()))
+    checks = [Check("Configuration", Level.OK, f"provider={config.provider.default}{roles}")]
     checks.append(check_sandbox(config))
     checks += check_integrations(config)
     current, head = schema_status(paths.db_file)
@@ -214,7 +215,7 @@ def check_sandbox(config: CrewConfig) -> Check:
 
 
 def check_claude(config: CrewConfig | None) -> list[Check]:
-    required = config is None or config.provider.default == "claude_code"
+    required = config is None or "claude_code" in config.provider.in_use()
     miss = Level.FAIL if required else Level.WARN
     settings = config.provider.claude_code if config else None
     executable = settings.executable if settings else "claude"
@@ -279,6 +280,66 @@ def check_claude(config: CrewConfig | None) -> list[Check]:
     return checks
 
 
+# Flags each adapter relies on to isolate the agent; verified from `--help`.
+OTHER_PROVIDERS: dict[str, tuple[str, tuple[str, ...], tuple[str, ...], str]] = {
+    "codex": (
+        "Codex CLI",
+        ("exec", "--help"),
+        ("--output-schema", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--sandbox"),
+        "npm i -g @openai/codex, then `codex login`",
+    ),
+    "gemini": (
+        "Gemini CLI",
+        ("--help",),
+        ("--admin-policy", "--approval-mode", "--output-format"),
+        "npm i -g @google/gemini-cli, then run `gemini` once to sign in",
+    ),
+    "aider": (
+        "Aider",
+        ("--help",),
+        ("--message-file", "--no-suggest-shell-commands", "--no-auto-commits", "--env-file"),
+        "python -m pip install aider-install && aider-install",
+    ),
+}
+
+
+def check_other_providers(config: CrewConfig | None) -> list[Check]:
+    if config is None:
+        return []
+    checks = []
+    for name in sorted(config.provider.in_use() & OTHER_PROVIDERS.keys()):
+        label, help_args, flags, install = OTHER_PROVIDERS[name]
+        executable = getattr(config.provider, name).executable
+        path = shutil.which(executable)
+        if not path:
+            checks.append(Check(label, Level.FAIL, f"'{executable}' not found on PATH", install))
+            continue
+        help_proc = _run([path, *help_args])
+        help_text = (help_proc.stdout + help_proc.stderr) if help_proc else ""
+        missing = [f for f in flags if f not in help_text]
+        if missing:
+            checks.append(
+                Check(
+                    label,
+                    Level.FAIL,
+                    f"{path}: missing {', '.join(missing)}",
+                    f"Update {label}. CREW needs these flags to confine the agent.",
+                )
+            )
+            continue
+        checks.append(Check(label, Level.OK, path))
+        checks.append(
+            Check(
+                f"{label} isolation",
+                Level.WARN,
+                "weaker than Claude Code: no per-command rules, secret-file reads not fully "
+                "blocked" + (", no cost reporting" if name != "aider" else ""),
+                "See D32 in docs/DECISIONS.md. Use it on repositories you trust.",
+            )
+        )
+    return checks
+
+
 def check_platform(cwd: Path) -> Check:
     detail = f"{platform.system()} {platform.release()} ({platform.machine()})"
     resolved = str(cwd.resolve())
@@ -301,4 +362,5 @@ def run_doctor(cwd: Path) -> list[Check]:
     project_checks, config = check_project(cwd)
     checks += project_checks
     checks += check_claude(config)
+    checks += check_other_providers(config)
     return checks

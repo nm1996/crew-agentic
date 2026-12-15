@@ -164,3 +164,10 @@ def test_missing_request_file_is_a_clear_error(in_repo):
     invoke("init", "--provider", "fake")
     result = invoke("run", "--file", "nope.md")
     assert result.exit_code == 3 and "not found" in result.output
+
+
+def test_dashboard_refuses_non_loopback_hosts(in_repo):
+    assert invoke("init", "--provider", "fake").exit_code == 0
+    result = invoke("dashboard", "--host", "0.0.0.0", "--no-open")
+    assert result.exit_code == 2
+    assert "only listens on this machine" in result.output
