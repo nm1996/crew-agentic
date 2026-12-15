@@ -77,15 +77,19 @@ class ClaudeCodeSettings(_Strict):
     @field_validator("implementer_bash_rules", "reviewer_bash_rules")
     @classmethod
     def _only_scoped_bash(cls, rules: list[str]) -> list[str]:
-        for rule in rules:
-            scoped = rule.startswith(SHELL_RULE_PREFIXES) and rule.endswith(")")
-            inner = rule[rule.find("(") + 1 : -1].strip()
-            if not scoped or inner in {"", "*", ":*"}:
-                raise ValueError(
-                    f"invalid shell rule {rule!r}: use a scoped rule such as "
-                    "'Bash(uv run pytest:*)' (or 'PowerShell(...)' on Windows)"
-                )
-        return rules
+        return only_scoped_shell_rules(rules)
+
+
+def only_scoped_shell_rules(rules: list[str]) -> list[str]:
+    for rule in rules:
+        scoped = rule.startswith(SHELL_RULE_PREFIXES) and rule.endswith(")")
+        inner = rule[rule.find("(") + 1 : -1].strip()
+        if not scoped or inner in {"", "*", ":*"}:
+            raise ValueError(
+                f"invalid shell rule {rule!r}: use a scoped rule such as "
+                "'Bash(uv run pytest:*)' (or 'PowerShell(...)' on Windows)"
+            )
+    return rules
 
 
 def role_settings(settings: ClaudeCodeSettings, role: str) -> RoleSettings:
@@ -98,9 +102,81 @@ def role_settings(settings: ClaudeCodeSettings, role: str) -> RoleSettings:
     )
 
 
+class AgentCliSettings(_Strict):
+    """Settings shared by the non-Claude agent CLIs (D32)."""
+
+    executable: str
+    timeout_seconds: int = Field(default=1800, ge=30, le=4 * 3600)
+    model: str | None = None  # default model for every role that uses this provider
+    roles: dict[RoleName, RoleSettings] = Field(default_factory=dict)
+
+    def role_settings(self, role: str) -> RoleSettings:
+        explicit = self.roles.get(role) or RoleSettings()  # type: ignore[call-overload]
+        return RoleSettings(model=explicit.model or self.model, effort=explicit.effort)
+
+
+class CodexSettings(AgentCliSettings):
+    executable: str = "codex"
+
+
+class GeminiSettings(AgentCliSettings):
+    executable: str = "gemini"
+    # Run Gemini's tools in its container/Seatbelt sandbox (`--sandbox`); needs Docker,
+    # Podman or macOS Seatbelt as described in the Gemini CLI documentation.
+    sandbox: bool = False
+    # Shell rules for Gemini agents, same syntax as provider.claude_code's; only
+    # `Bash(cmd:*)` prefixes translate to Gemini policy. null = use provider.claude_code's.
+    implementer_bash_rules: list[str] | None = None
+    reviewer_bash_rules: list[str] | None = None
+
+    @field_validator("implementer_bash_rules", "reviewer_bash_rules")
+    @classmethod
+    def _only_scoped_bash(cls, rules: list[str] | None) -> list[str] | None:
+        return None if rules is None else only_scoped_shell_rules(rules)
+
+    def shell_rules(self, role: str, fallback: list[str]) -> list[str]:
+        rules = self.implementer_bash_rules if role == "implementer" else self.reviewer_bash_rules
+        return fallback if rules is None else rules
+
+
+class AiderSettings(AgentCliSettings):
+    executable: str = "aider"
+
+
+ProviderName = Literal["claude_code", "codex", "gemini", "aider", "fake"]
+# Providers that report what an execution cost in USD; run budgets need it.
+COST_REPORTING_PROVIDERS = frozenset({"claude_code", "aider", "fake"})
+# Aider edits files from a message; it cannot answer with a structured plan or review.
+IMPLEMENTER_ONLY_PROVIDERS = frozenset({"aider"})
+
+
 class ProviderSettings(_Strict):
-    default: Literal["claude_code", "fake"] = "claude_code"
+    default: ProviderName = "claude_code"
+    # Per-role provider, e.g. {"implementer": "codex"}; other roles use `default`.
+    roles: dict[RoleName, ProviderName] = Field(default_factory=dict)
     claude_code: ClaudeCodeSettings = Field(default_factory=ClaudeCodeSettings)
+    codex: CodexSettings = Field(default_factory=CodexSettings)
+    gemini: GeminiSettings = Field(default_factory=GeminiSettings)
+    aider: AiderSettings = Field(default_factory=AiderSettings)
+
+    @model_validator(mode="after")
+    def _roles_fit_providers(self) -> ProviderSettings:
+        if self.default in IMPLEMENTER_ONLY_PROVIDERS:
+            raise ValueError(
+                f"provider.default cannot be {self.default!r}: it can only implement. "
+                f"Set provider.roles.implementer: {self.default} instead."
+            )
+        for role, name in self.roles.items():
+            if name in IMPLEMENTER_ONLY_PROVIDERS and role != "implementer":
+                raise ValueError(f"provider.roles.{role} cannot be {name!r}: it can only implement")
+        return self
+
+    def for_role(self, role: str) -> ProviderName:
+        return self.roles.get(role) or self.default  # type: ignore[call-overload]
+
+    def in_use(self) -> set[str]:
+        roles = ("director", "implementer", "reviewer", "evaluator")
+        return {self.for_role(role) for role in roles}
 
 
 class ExecutionSettings(_Strict):
@@ -242,3 +318,15 @@ class CrewConfig(_Strict):
     approvals: ApprovalSettings = Field(default_factory=ApprovalSettings)
     context: ContextSettings = Field(default_factory=ContextSettings)
     integrations: IntegrationSettings = Field(default_factory=IntegrationSettings)
+
+    @model_validator(mode="after")
+    def _budget_needs_costs(self) -> CrewConfig:
+        if self.execution.max_run_budget_usd is None:
+            return self
+        blind = sorted(self.provider.in_use() - COST_REPORTING_PROVIDERS)
+        if blind:
+            raise ValueError(
+                f"execution.max_run_budget_usd cannot be enforced: {', '.join(blind)} "
+                "do(es) not report cost. Remove the budget or use providers that report it."
+            )
+        return self

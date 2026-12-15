@@ -37,7 +37,8 @@ Approval requires a clean working tree. CREW then, in the foreground:
 
 While agents work, each tool call they make (a file read or edited, a command run) is
 printed as a dim line. `crew logs <id> -f` follows the same activity from another
-terminal.
+terminal, and `crew dashboard` shows every run live in your browser: stages, the task
+graph, cost per agent role, test results and the activity feed.
 
 ```bash
 crew report <id>                       # final-report.md: tasks, commits, tests, findings, evaluation
@@ -110,6 +111,7 @@ specifications with `--doc` or `--file`.
 | `crew cleanup <id>\|--all [--branches]` | Remove finished runs' clean worktrees; `--branches` also deletes merged CREW branches. |
 | `crew report <id> [--path]` | Regenerate and display `final-report.md`. |
 | `crew logs <id> [-f]` | What the agents did, one line per tool call; `-f` follows until the run stops or reaches a gate. |
+| `crew dashboard [--port N] [--no-open]` | Live, read-only web view of all runs on `http://127.0.0.1:8765/`. Approvals stay in the terminal. |
 
 ### Exit codes
 

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CREW dashboard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">CREW</span><span class="sub">live runs</span></div>
+  <div class="top-right"><span id="live" class="live">● live</span><span id="clock"></span></div>
+</header>
+<div class="layout">
+  <aside>
+    <h2>Runs</h2>
+    <ul id="runs" class="runs"></ul>
+    <p id="no-runs" class="muted" hidden>No runs yet. Start one with <code>crew run "…"</code>.</p>
+  </aside>
+  <main id="main">
+    <section id="empty" class="empty"><p class="muted">Select a run.</p></section>
+    <section id="run" hidden>
+      <div class="run-head">
+        <div>
+          <div class="run-id" id="run-id"></div>
+          <h1 id="run-request"></h1>
+        </div>
+        <div class="run-meta">
+          <span id="run-state" class="pill"></span>
+          <div class="cost"><span id="run-cost"></span><small>spent</small></div>
+        </div>
+      </div>
+      <div id="gate" class="gate" hidden></div>
+      <div id="failure" class="failure" hidden></div>
+      <ol id="stages" class="stages"></ol>
+      <div class="grid">
+        <div class="card wide">
+          <h3>Tasks <small id="task-count" class="muted"></small></h3>
+          <div id="dag" class="dag"></div>
+        </div>
+        <div class="card">
+          <h3>Agents</h3>
+          <div id="roles" class="roles"></div>
+        </div>
+        <div class="card">
+          <h3>Verification</h3>
+          <ul id="verification" class="verification"></ul>
+        </div>
+        <div class="card wide">
+          <h3>Agent activity</h3>
+          <ol id="activity" class="activity"></ol>
+        </div>
+        <div class="card wide">
+          <h3>Timeline</h3>
+          <ol id="events" class="events"></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

@@ -443,6 +443,67 @@ would add a dependency and a second code path to keep in step with the first, fo
 benefit. Revisit when the CLI adapter hits a limit the SDK removes, or when a provider
 that does not run Claude Code is needed.
 
+## D31. Live dashboard
+
+For demos and long runs, `crew logs -f` and `crew status` show one run at a time as text.
+`crew dashboard` shows every run in a browser: workflow stage, task graph by dependency
+wave and correction cycle, cost per role, verification results, the activity log and the
+event timeline. It polls the same store and `activity.log` the CLI reads.
+
+- **Read-only.** The server answers GET only; nothing in it can approve, reject, stop or
+  retry. Approval gates stay explicit terminal commands, and the page shows which one to
+  run. A local HTTP endpoint that changes runs would need CSRF protection and
+  authentication for a convenience the CLI already gives.
+- **This machine only.** It binds to a loopback address (`--host` accepts nothing else) and
+  refuses requests whose `Host` header is not that address, so a web page cannot reach it
+  through DNS rebinding. Use SSH port forwarding to view it from elsewhere.
+- **Less than `crew show`.** Prompts, raw agent output and command output are not served;
+  verification commands are shown by argv and exit code. Agent text is rendered with
+  `textContent`, never as HTML, and the page carries a strict Content-Security-Policy.
+- **No new dependency.** `http.server` from the standard library, one request at a time,
+  and a static page with plain JavaScript polling every 1.5 s.
+
+## D32. More agent CLIs: Codex, Gemini CLI, Aider
+
+D30 deferred a second provider until one that does not run Claude Code was needed. Teams
+want to use the agents they already pay for and to mix them, e.g. a Claude Director and
+Reviewer with Codex Implementers. `provider.roles` picks a provider per role; a
+`RoleRouter` dispatches each request and every execution records the provider that ran it.
+
+The adapters drive the official CLIs in their non-interactive modes, with flags verified
+from each project's source and reference docs (December 2026), not from a live install:
+
+- **Codex** (`codex exec`): `read-only` sandbox for read-only roles, `workspace-write`
+  (worktree only, network off) for Implementers, `approval_policy="never"` so nothing
+  escalates, `--ignore-user-config --ignore-rules --ephemeral` so the developer's and the
+  repository's Codex configuration, MCP servers and execpolicy rules stay out. Codex
+  enforces structured output in strict mode, so CREW converts the role schema: every
+  property required, optional ones nullable, `null` dropped before validation.
+- **Gemini CLI** (`gemini -p --output-format stream-json`): CREW writes an admin-tier policy
+  per execution (it overrides user and workspace policies) that denies every tool, then
+  allows the read tools, edits for Implementers and `Bash(cmd:*)` rules as
+  `commandPrefix`; secret file names are denied to the read tools. Headless mode denies
+  anything that would ask. CREW never passes `--skip-trust` or `yolo`. Gemini cannot
+  enforce a schema, so it is in the prompt and the answer is validated like any other.
+- **Aider**: Implementer only. One message, no commits, no shell, no URL fetching, no
+  lint/test commands, no `.env` loading. Its report is built from its output.
+
+What is weaker than Claude Code, and why it is accepted rather than hidden:
+
+- Codex runs *any* command inside its sandbox; there is no per-command allow list. The
+  sandbox (no writes outside the worktree, no network) is the boundary.
+- Codex and Aider do not deny reading secret files inside the worktree; Gemini denies them
+  by name for its read tools only. Worktrees contain committed files only, so a secret
+  must already be in the repository to be readable.
+- Aider reads `.aider.conf.yml` and `.aider.model.settings.yml` from the repository; CREW's
+  flags override the config file. Gemini CLI loads workspace settings unless folder trust
+  is on; project hooks stay untrusted and the admin policy denies every unlisted tool.
+- Codex and Gemini report tokens, not money. A run budget with them is refused in config.
+- Agent permission prompts (D24) exist only for Claude Code.
+
+`crew doctor` checks each CLI in use and the flags CREW relies on, and warns about these
+differences. Claude Code stays the default.
+
 ## Releases
 
 Version tags `vX.Y.Z` trigger `.github/workflows/release.yml`: the tag must equal the
@@ -467,5 +528,7 @@ and the matching `CHANGELOG.md` section.
 - Real-CLI behaviour on Windows and macOS (including `PowerShell(...)` rules) is covered by
   the `Claude smoke` workflow, which only runs when you provide an API key; it has been
   verified on Linux.
-- One real provider (Claude Code CLI). The provider interface is ready for others.
+- Codex, Gemini CLI and Aider adapters (D32) are tested against stand-in CLIs; their
+  flags come from the projects' source and docs. Their isolation is weaker than Claude
+  Code's (D32).
 - Integration adapters are tested against fake services only (D23).

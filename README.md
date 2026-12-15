@@ -97,6 +97,28 @@ verification commands, and enforces the approval gates. Details:
 [WORKFLOW.md](docs/WORKFLOW.md) · [AGENT_ROLES.md](docs/AGENT_ROLES.md) ·
 [SECURITY.md](docs/SECURITY.md).
 
+## Watch it work
+
+```bash
+crew dashboard        # live view of every run on http://127.0.0.1:8765/
+```
+
+Stages, the task graph, what each agent is doing, cost per role and test results, updated
+as the run works. Read-only: approvals stay in the terminal.
+
+## Mix agents
+
+Claude Code is the default. Codex and Gemini CLI can take any role, and Aider can
+implement. For example, Claude plans and reviews while Codex implements:
+
+```yaml
+provider:
+  default: claude_code
+  roles: { implementer: codex }
+```
+
+Each provider is confined differently. See [CONFIGURATION.md](docs/CONFIGURATION.md#mixing-providers).
+
 ## Integrations
 
 Start a run from an issue and publish the result as a pull request:

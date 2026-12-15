@@ -125,6 +125,9 @@ Ordered by value.
 2. **Observability:** `stream-json` tool-use events per execution, `crew logs -f` — done (D29).
 3. **Interactive approvals** (`crew run --interactive`) — done; a TUI later.
 4. **PyPI release** with trusted publishing — done: `crew-agentic` from 0.9.0.
+5. **Live dashboard** (`crew dashboard`) — done (D31).
+6. **More agent CLIs** — Codex and Gemini CLI for any role, Aider for Implementers, mixed
+   per role — done (D32). Next: opt-in real-CLI smoke tests for each, like the Claude one.
 
 ## M0 — Foundation
 

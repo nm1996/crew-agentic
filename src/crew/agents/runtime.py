@@ -24,6 +24,7 @@ from crew.domain.errors import BudgetExceededError, ProviderError
 from crew.persistence.models import JsonMixin, Task
 from crew.persistence.store import Store
 from crew.providers.base import AgentProvider, AgentRequest, AgentResult, Capabilities
+from crew.providers.router import provider_name
 from crew.security.redaction import redact, redact_data
 
 M = TypeVar("M", bound=BaseModel)
@@ -43,22 +44,31 @@ def role_instructions(role: Role) -> str:
     return f"{specific}\n\n{shared}"
 
 
-def capabilities_for(role: Role, config: CrewConfig) -> Capabilities:
+def shell_rules_for(role: Role, config: CrewConfig) -> tuple[str, ...]:
+    """Shell rules for the role, from the settings of the provider that runs it.
+
+    Codex has no per-command rules (its sandbox is the boundary) and Aider has no
+    shell, so both receive the Claude Code rules unused (D32).
+    """
     claude = config.provider.claude_code
-    deny = tuple(SECRET_GLOBS) + tuple(config.context.exclude)
     if role is Role.IMPLEMENTER:
-        return Capabilities(
-            can_edit_files=True,
-            bash_rules=tuple(claude.implementer_bash_rules),
-            deny_read_globs=deny,
-        )
-    if role is Role.REVIEWER:
-        return Capabilities(
-            can_edit_files=False,
-            bash_rules=tuple(claude.reviewer_bash_rules),
-            deny_read_globs=deny,
-        )
-    return Capabilities(can_edit_files=False, deny_read_globs=deny)
+        rules = claude.implementer_bash_rules
+    elif role is Role.REVIEWER:
+        rules = claude.reviewer_bash_rules
+    else:
+        return ()
+    if config.provider.for_role(role.value) == "gemini":
+        rules = config.provider.gemini.shell_rules(role.value, rules)
+    return tuple(rules)
+
+
+def capabilities_for(role: Role, config: CrewConfig) -> Capabilities:
+    deny = tuple(SECRET_GLOBS) + tuple(config.context.exclude)
+    return Capabilities(
+        can_edit_files=role is Role.IMPLEMENTER,
+        bash_rules=shell_rules_for(role, config),
+        deny_read_globs=deny,
+    )
 
 
 def _usage_fields(result: AgentResult) -> dict[str, Any]:
@@ -142,7 +152,7 @@ class AgentRuntime:
         self.store.start_execution(
             run_id=run_id,
             role=role,
-            provider=self.provider.name,
+            provider=provider_name(self.provider, role),
             cwd=str(cwd),
             prompt=prompt,
             cycle=cycle,

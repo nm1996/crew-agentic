@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `crew dashboard`: a live, read-only web view of runs on `http://127.0.0.1:8765/` with
+  the workflow stage, the task graph by dependency wave, cost per agent role,
+  verification results, agent activity and the event timeline. Standard library only;
+  listens on loopback, approvals stay in the terminal (D31).
+- More agent CLIs (D32): OpenAI Codex CLI and Google Gemini CLI for any role, Aider for
+  Implementers. `provider.roles` mixes them per role (e.g. Claude Director and Reviewer
+  with Codex Implementers); each execution records the provider that ran it, the
+  dashboard shows it per role, and `crew doctor` checks every CLI in use.
+- `crew init --provider codex|gemini`, and `crew configure provider.roles.<role>=<provider>`
+  (`=null` removes the override); `roles` maps now accept new keys from `crew configure`.
+- `provider.gemini.implementer_bash_rules` / `reviewer_bash_rules`: shell rules for Gemini
+  agents, falling back to the Claude Code rules.
+
+### Changed
+- `execution.max_run_budget_usd` is refused when a role uses a provider that does not
+  report cost (Codex, Gemini), instead of being silently unenforced.
+
 ## [0.9.0] - 2026-12-02
 
 ### Changed

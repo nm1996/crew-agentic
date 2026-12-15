@@ -13,7 +13,8 @@ version: 1
 project:
   name: my-project
 provider:
-  default: claude_code          # claude_code | fake (offline, deterministic)
+  default: claude_code          # claude_code | codex | gemini | fake (offline, deterministic)
+  roles: {}                     # per-role provider, e.g. {implementer: codex} (D32)
   claude_code:
     executable: claude          # name on PATH or absolute path
     timeout_seconds: 1800       # per agent execution (30 … 14400)
@@ -24,6 +25,18 @@ provider:
     restricted: true            # always on: --restricted --strict-mcp-config (cannot be disabled)
     implementer_bash_rules: []  # e.g. ["Bash(uv run pytest:*)"]; on Windows also "PowerShell(...)"
     reviewer_bash_rules: []     # same syntax; lets the Reviewer run checks
+  codex:                        # OpenAI Codex CLI; also gemini: and aider: with the same keys
+    executable: codex
+    timeout_seconds: 1800
+    model: null                 # e.g. gpt-5.5; null = the CLI's default
+    roles: {}                   # e.g. {implementer: {model: gpt-5.5, effort: high}}
+  gemini:
+    executable: gemini
+    sandbox: false              # run Gemini's tools in its Docker/Podman/Seatbelt sandbox
+    implementer_bash_rules: null  # own shell rules; null = provider.claude_code's
+    reviewer_bash_rules: null
+  aider:
+    executable: aider           # Implementer only
 execution:
   max_implementers: 2           # 1 … 2 (hard limit)
   max_correction_cycles: 2      # 0 … 5
@@ -203,6 +216,55 @@ Measured on the reference run ([examples/spring-boot-crud.md](examples/spring-bo
 `default` $3.34, `balanced` $2.87, `economy` $1.28 — all three produced a working service;
 the cheaper profiles wrote fewer tests and reviewed less deeply. The Implementer model is
 the main cost lever.
+
+## Mixing providers
+
+Every role can run on a different agent CLI. Claude Code is the default and the best
+isolated; Codex and Gemini CLI can do any role; Aider can only implement.
+
+```yaml
+provider:
+  default: claude_code            # Director, Reviewer, Evaluator
+  roles:
+    implementer: codex            # or gemini, or aider
+  codex:
+    model: gpt-5.5
+```
+
+or from the command line:
+
+```bash
+crew configure provider.default=gemini            # every role on Gemini CLI
+crew configure provider.roles.implementer=codex   # only Implementers on Codex (ChatGPT)
+crew configure provider.roles.reviewer=aider      # refused: Aider can only implement
+crew configure provider.roles.implementer=null    # back to provider.default
+crew configure provider.codex.model=gpt-5.5       # model per provider (or per role via roles)
+```
+
+Shell rules follow the provider that runs the role. Gemini agents use
+`provider.gemini.implementer_bash_rules` / `reviewer_bash_rules` when set and the Claude
+Code rules otherwise; only `Bash(cmd:*)` rules translate to Gemini. Codex has no
+per-command rules (its sandbox is the limit) and Aider has no shell, so rules do not
+apply to them.
+
+```bash
+crew configure 'provider.gemini.reviewer_bash_rules=["Bash(npm test:*)"]'
+```
+
+Each CLI must be installed and signed in (Codex accepts a ChatGPT account via
+`codex login`); `crew doctor` checks the ones in use and the flags CREW relies on.
+
+How each one is confined (details and trade-offs in D32):
+
+| Provider | Read-only roles | Implementer | Shell rules | Secret files | Cost |
+|---|---|---|---|---|---|
+| `claude_code` | read tools only | edits in the worktree | your `Bash(...)` rules | `Read` denied | reported |
+| `codex` | `read-only` sandbox | `workspace-write` sandbox, no network | any command, inside the sandbox | not blocked | tokens only |
+| `gemini` | read tools only (policy) | edits allowed by policy | `Bash(cmd:*)` → `commandPrefix` | read tools denied by name | tokens only |
+| `aider` | – | edits files from one message | none (shell off) | not blocked | reported |
+
+Codex and Gemini do not report cost in USD, so `execution.max_run_budget_usd` cannot be
+combined with them; the configuration is refused rather than silently unenforced.
 
 ## Run budget
 

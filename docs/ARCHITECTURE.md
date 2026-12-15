@@ -175,6 +175,9 @@ src/crew/
   providers/base.py           provider-neutral AgentRequest/AgentResult/AgentProvider
   providers/fake.py           deterministic offline provider
   providers/claude_code/      CLI adapter (argv, process lifecycle) and output parser
+  providers/codex.py, gemini.py, aider.py  other agent CLIs (D32)
+  providers/process.py        shared child-process runner for those adapters
+  providers/router.py         RoleRouter: one provider per role
   workspace/git.py            thin git wrapper with destructive-command guard
   workspace/worktrees.py      CREW-owned worktree/branch layout
   persistence/models.py       ORM models
@@ -183,6 +186,7 @@ src/crew/
   persistence/migrations/     Alembic environment and versions
   context/collector.py        bounded repository context, secret exclusions
   reporting/renderer.py       Markdown artifacts
+  dashboard/                  `crew dashboard`: read-only JSON views, stdlib HTTP server, static page
   config/schema.py, loader.py configuration model, hard limits, YAML I/O
   config/detect.py            build-system detection for `crew init`
   security/redaction.py       secret redaction (+ logging filter)

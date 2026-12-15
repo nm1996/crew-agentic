@@ -25,13 +25,18 @@ from crew.config.schema import (
     ProjectSettings,
     ProviderSettings,
 )
+from crew.domain.enums import Role
 from crew.domain.errors import ConfigError, PreconditionError
 from crew.orchestrator.engine import CURRENT_RUN, AskPermission, Notify, Orchestrator, Project
 from crew.persistence.database import migrate
 from crew.persistence.store import Store
+from crew.providers.aider import AiderProvider
 from crew.providers.base import AgentProvider
 from crew.providers.claude_code.adapter import ClaudeCodeProvider
+from crew.providers.codex import CodexProvider
 from crew.providers.fake import FakeProvider
+from crew.providers.gemini import GeminiProvider
+from crew.providers.router import RoleRouter
 from crew.security.execution_policy import classify_command
 from crew.security.redaction import RedactingFilter
 from crew.workspace.git import Git, GitRecorder
@@ -96,10 +101,28 @@ def _git_recorder(store: Store) -> GitRecorder:
     return record
 
 
+def _single_provider(config: CrewConfig, name: str) -> tuple[AgentProvider, int]:
+    settings = config.provider
+    if name == "fake":
+        return FakeProvider(), settings.claude_code.timeout_seconds
+    if name == "codex":
+        return CodexProvider(settings.codex), settings.codex.timeout_seconds
+    if name == "gemini":
+        return GeminiProvider(settings.gemini), settings.gemini.timeout_seconds
+    if name == "aider":
+        return AiderProvider(settings.aider), settings.aider.timeout_seconds
+    return ClaudeCodeProvider(settings.claude_code), settings.claude_code.timeout_seconds
+
+
 def make_provider(config: CrewConfig) -> AgentProvider:
-    if config.provider.default == "fake":
-        return FakeProvider()
-    return ClaudeCodeProvider(config.provider.claude_code)
+    names = {role: config.provider.for_role(role.value) for role in Role}
+    if len(set(names.values())) == 1 and names[Role.DIRECTOR] in ("fake", "claude_code"):
+        return _single_provider(config, names[Role.DIRECTOR])[0]
+    built = {name: _single_provider(config, name) for name in set(names.values())}
+    return RoleRouter(
+        {role: built[name][0] for role, name in names.items()},
+        {role: built[name][1] for role, name in names.items()},
+    )
 
 
 def make_orchestrator(
@@ -244,6 +267,10 @@ def _coerce(value: str) -> Any:
         return value
 
 
+# Sections that are maps keyed by role: `provider.roles.implementer=codex` adds a key.
+MAP_SECTIONS = frozenset({"roles"})
+
+
 def configure(project: Project, assignments: list[str]) -> CrewConfig:
     """Apply ``dotted.key=value`` assignments, validate, then write atomically."""
     data = project.config.model_dump(mode="json")
@@ -257,9 +284,15 @@ def configure(project: Project, assignments: list[str]) -> CrewConfig:
             if not isinstance(node.get(part), dict):
                 raise ConfigError(f"unknown configuration section {key!r}")
             node = node[part]
-        if parts[-1] not in node:
+        value = _coerce(raw)
+        if len(parts) > 1 and parts[-2] in MAP_SECTIONS:
+            # Maps such as provider.roles take new keys; null removes one.
+            if value is None:
+                node.pop(parts[-1], None)
+                continue
+        elif parts[-1] not in node:
             raise ConfigError(f"unknown configuration key {key!r}")
-        node[parts[-1]] = _coerce(raw)
+        node[parts[-1]] = value
     config = parse_config(data, source="configure")
     write_config(project.paths, config)
     project.config = config
