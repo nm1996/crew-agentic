@@ -84,7 +84,7 @@ if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))
 '''
 
-TESTS = '''import unittest
+TESTS = """import unittest
 
 from calc.cli import main
 from calc.ops import divide, multiply
@@ -104,7 +104,7 @@ class OpsTest(unittest.TestCase):
     def test_cli(self):
         self.assertEqual(main(["6", "x", "7"]), 0)
         self.assertEqual(main(["1", "?", "2"]), 2)
-'''
+"""
 
 README_USAGE = """
 ## Usage
