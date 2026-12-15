@@ -97,6 +97,17 @@ verification commands, and enforces the approval gates. Details:
 [WORKFLOW.md](docs/WORKFLOW.md) · [AGENT_ROLES.md](docs/AGENT_ROLES.md) ·
 [SECURITY.md](docs/SECURITY.md).
 
+## Try it in one minute
+
+```bash
+crew demo
+```
+
+This creates a throwaway project and opens the dashboard. Simulated Claude, Codex and Gemini
+agents then plan, implement, catch a bug in review, fix it and pass the tests. No network or
+API keys are needed. Git, worktrees, tests and the approval gates are real, and you answer
+those gates.
+
 ## Watch it work
 
 ```bash

@@ -20,6 +20,10 @@ All notable changes to this project are documented here. The format follows
 - `provider.gemini.implementer_bash_rules` / `reviewer_bash_rules`: shell rules for Gemini
   agents, falling back to the Claude Code rules.
 
+- `crew demo`: an offline, one-command demo. It creates a throwaway project, runs scripted
+  agents (shown as Claude, Codex and Gemini) through a full run with a real failing test
+  and correction, and opens the dashboard. You answer the approval gates (D33).
+
 ### Changed
 - `execution.max_run_budget_usd` is refused when a role uses a provider that does not
   report cost (Codex, Gemini), instead of being silently unenforced.

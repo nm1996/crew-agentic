@@ -504,6 +504,26 @@ What is weaker than Claude Code, and why it is accepted rather than hidden:
 `crew doctor` checks each CLI in use and the flags CREW relies on, and warns about these
 differences. Claude Code stays the default.
 
+## D33. `crew demo`
+
+People need to see a run before they install a CLI and spend money, and a live demo must
+not depend on conference Wi-Fi or API limits. `crew demo` creates a throwaway calculator
+repository (a new or empty directory only), configures the offline provider with the
+`demo` scenario and starts a run while serving the dashboard.
+
+- **The agents are scripted, nothing else is.** The scripted agents write real code into
+  real worktrees. The verification tests (`python -m unittest`) really fail on a division
+  bug, the Reviewer blocks on it, a correction fixes it, and the tests pass. Commits,
+  merges and the report are CREW's normal ones.
+- **The gates stay with the person.** The demo stops at plan approval and final approval
+  and asks in the terminal, like `crew run -i`. Nothing is approved automatically, even
+  in a throwaway repository.
+- **Honest labels.** With `--mixed` (the default) the roles are recorded and shown as
+  `claude (demo)`, `codex (demo)` and `gemini (demo)`. The run's provider is
+  `demo (mixed)`.
+- Simulated agents report fixed costs and pause between tool-use lines, so the dashboard
+  and `crew logs -f` move at a watchable speed. `--speed` scales the pauses.
+
 ## Releases
 
 Version tags `vX.Y.Z` trigger `.github/workflows/release.yml`: the tag must equal the

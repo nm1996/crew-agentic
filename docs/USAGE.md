@@ -111,6 +111,7 @@ specifications with `--doc` or `--file`.
 | `crew cleanup <id>\|--all [--branches]` | Remove finished runs' clean worktrees; `--branches` also deletes merged CREW branches. |
 | `crew report <id> [--path]` | Regenerate and display `final-report.md`. |
 | `crew logs <id> [-f]` | What the agents did, one line per tool call; `-f` follows until the run stops or reaches a gate. |
+| `crew demo [DIR] [--single] [--speed N]` | Offline demo: a throwaway calculator repo, simulated agents (labelled Claude/Codex/Gemini by default) and the dashboard. You answer the approval gates. |
 | `crew dashboard [--port N] [--no-open]` | Live, read-only web view of all runs on `http://127.0.0.1:8765/`. Approvals stay in the terminal. |
 
 ### Exit codes
