@@ -102,9 +102,7 @@ def test_strict_schema_requires_every_property_and_keeps_names(role):
 
     original = list(objects(output_schema(role)))
     strict = list(objects(codex.strict_schema(output_schema(role))))
-    assert [sorted(o["properties"]) for o in original] == [
-        sorted(o["properties"]) for o in strict
-    ]
+    assert [sorted(o["properties"]) for o in original] == [sorted(o["properties"]) for o in strict]
     for node in strict:
         assert node["additionalProperties"] is False
         assert set(node["required"]) == set(node["properties"])
