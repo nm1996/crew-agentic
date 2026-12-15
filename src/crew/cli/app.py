@@ -25,6 +25,7 @@ from rich.table import Table
 
 from crew import __version__
 from crew.application import doctor as doctor_service
+from crew.application.demo import create_demo_project
 from crew.application.integrations import gather_sources
 from crew.application.project import (
     config_as_json,
@@ -41,6 +42,7 @@ from crew.domain.errors import ConfigError, CrewError, NotFoundError, Preconditi
 from crew.integrations import factory as integration_factory
 from crew.orchestrator.support import ACTIVITY_LOG
 from crew.persistence.models import Run
+from crew.providers.demo import DEMO_REQUEST
 from crew.system.processes import install_termination_handlers
 
 app = typer.Typer(
@@ -757,6 +759,59 @@ def logs(
         return
     if not shown and not follow:
         console.print("[dim]No agent activity recorded for this run.[/]")
+
+
+@app.command()
+@handle_errors
+def demo(
+    path: Annotated[
+        Path | None,
+        typer.Argument(help="New or empty directory for the demo project (default: a temp dir)."),
+    ] = None,
+    mixed: Annotated[
+        bool,
+        typer.Option("--mixed/--single", help="Label roles Claude, Codex and Gemini (simulated)."),
+    ] = True,
+    speed: Annotated[float, typer.Option(help="Simulation speed; 2 is twice as fast.")] = 1.0,
+    port: Annotated[int, typer.Option(help="Dashboard port (0 picks a free one).")] = 8765,
+    open_browser: Annotated[
+        bool, typer.Option("--open/--no-open", help="Open the dashboard in your browser.")
+    ] = True,
+) -> None:
+    """Run a live demo offline: simulated agents, real Git, the dashboard, and you at the gates."""
+    if not 0 < speed <= 100:
+        raise ConfigError("--speed must be between 0 and 100")
+    project = create_demo_project(path, mixed=mixed, speed=speed)
+    try:
+        server = DashboardServer("127.0.0.1", port, project.store, project.paths)
+    except OSError as exc:
+        raise PreconditionError(
+            f"Cannot start the dashboard on port {port}: {exc.strerror or exc}",
+            hint="Pick another port with --port, or --port 0 for a free one.",
+        ) from None
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    console.print(
+        f"Demo project: [bold]{project.paths.root}[/]\n"
+        f"Dashboard:    [bold]{server.url}[/]\n"
+        "[dim]Agents are simulated (no network, no API keys); Git, worktrees, tests and "
+        "approval gates are real.[/]\n"
+    )
+    if open_browser:
+        webbrowser.open(server.url)
+    try:
+        orch = make_orchestrator(project, _notify)
+        result = _ask_at_gates(project, orch, orch.start_run(DEMO_REQUEST))
+        console.print(f"\nRun [bold]{result.id}[/] is {_state(result)}")
+        console.print(
+            f"To continue elsewhere: [bold]cd {project.paths.root}[/] and use crew as usual.\n"
+            "The dashboard stays up until you press Ctrl+C."
+        )
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 @app.command()

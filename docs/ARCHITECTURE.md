@@ -178,6 +178,7 @@ src/crew/
   providers/codex.py, gemini.py, aider.py  other agent CLIs (D32)
   providers/process.py        shared child-process runner for those adapters
   providers/router.py         RoleRouter: one provider per role
+  providers/demo.py, application/demo.py  `crew demo`: scripted agents and the demo project
   workspace/git.py            thin git wrapper with destructive-command guard
   workspace/worktrees.py      CREW-owned worktree/branch layout
   persistence/models.py       ORM models

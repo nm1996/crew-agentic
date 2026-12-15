@@ -143,6 +143,14 @@ class AiderSettings(AgentCliSettings):
     executable: str = "aider"
 
 
+class FakeSettings(_Strict):
+    """The offline provider. ``demo`` runs the scripted `crew demo` agents (D33)."""
+
+    scenario: Literal["default", "demo"] = "default"
+    speed: float = Field(default=1.0, gt=0, le=100)  # demo only: higher is faster
+    mixed: bool = False  # demo only: show roles as Claude/Codex/Gemini (simulated)
+
+
 ProviderName = Literal["claude_code", "codex", "gemini", "aider", "fake"]
 # Providers that report what an execution cost in USD; run budgets need it.
 COST_REPORTING_PROVIDERS = frozenset({"claude_code", "aider", "fake"})
@@ -158,6 +166,7 @@ class ProviderSettings(_Strict):
     codex: CodexSettings = Field(default_factory=CodexSettings)
     gemini: GeminiSettings = Field(default_factory=GeminiSettings)
     aider: AiderSettings = Field(default_factory=AiderSettings)
+    fake: FakeSettings = Field(default_factory=FakeSettings)
 
     @model_validator(mode="after")
     def _roles_fit_providers(self) -> ProviderSettings:

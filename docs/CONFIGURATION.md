@@ -37,6 +37,10 @@ provider:
     reviewer_bash_rules: null
   aider:
     executable: aider           # Implementer only
+  fake:                         # offline provider
+    scenario: default           # default | demo (the scripted `crew demo` agents)
+    speed: 1.0                  # demo only
+    mixed: false                # demo only: label roles Claude/Codex/Gemini (simulated)
 execution:
   max_implementers: 2           # 1 … 2 (hard limit)
   max_correction_cycles: 2      # 0 … 5

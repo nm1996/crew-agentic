@@ -34,6 +34,7 @@ from crew.providers.aider import AiderProvider
 from crew.providers.base import AgentProvider
 from crew.providers.claude_code.adapter import ClaudeCodeProvider
 from crew.providers.codex import CodexProvider
+from crew.providers.demo import demo_provider
 from crew.providers.fake import FakeProvider
 from crew.providers.gemini import GeminiProvider
 from crew.providers.router import RoleRouter
@@ -104,6 +105,8 @@ def _git_recorder(store: Store) -> GitRecorder:
 def _single_provider(config: CrewConfig, name: str) -> tuple[AgentProvider, int]:
     settings = config.provider
     if name == "fake":
+        if settings.fake.scenario == "demo":
+            return demo_provider(settings.fake), settings.claude_code.timeout_seconds
         return FakeProvider(), settings.claude_code.timeout_seconds
     if name == "codex":
         return CodexProvider(settings.codex), settings.codex.timeout_seconds

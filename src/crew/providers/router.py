@@ -12,11 +12,14 @@ class RoleRouter:
     """Sends each request to the provider configured for its role."""
 
     def __init__(
-        self, providers: Mapping[Role, AgentProvider], timeouts: Mapping[Role, int]
+        self,
+        providers: Mapping[Role, AgentProvider],
+        timeouts: Mapping[Role, int],
+        name: str | None = None,
     ) -> None:
         self.providers = dict(providers)
         self.timeouts = dict(timeouts)
-        self.name = "+".join(sorted({p.name for p in self.providers.values()}))
+        self.name = name or "+".join(sorted({p.name for p in self.providers.values()}))
 
     def name_for(self, role: Role) -> str:
         return self.providers[role].name
